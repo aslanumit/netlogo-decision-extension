@@ -16,7 +16,7 @@ def test_demos_name_only_models_of_the_extensions_list():
     assert len(names) == curated.count("new Curated(")
     texts = [*ROOT.glob("demo/**/*.nlogox"), ROOT / "README.md"]
     for path in texts:
-        used = re.findall(r"[\w-]+/[\w.-]+-GGUF:\w+", path.read_text())
+        used = re.findall(r"[\w-]+/[\w.-]+-(?:GGUF|gguf):\w+", path.read_text())
         assert set(used) <= names, path.name
 
 

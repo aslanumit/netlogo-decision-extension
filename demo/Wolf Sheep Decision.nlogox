@@ -262,7 +262,7 @@ end
     <button x="180" y="145" height="40" disableUntilTicks="true" forever="true" kind="Observer" width="95" display="go">go</button>
     <chooser x="5" y="585" height="60" variable="model-name" current="0" width="545" display="model-name">
       <choice type="string" value="LiquidAI/d1-2B-GGUF:Q4_K_M"></choice>
-      <choice type="string" value="LiquidAI/d1-omni-600M-GGUF:Q8_0"></choice>
+      <choice type="string" value="h2oai/h2o-lightning-4b-gguf:Q4_K_M"></choice>
     </chooser>
   </widgets>
   <info><![CDATA[
@@ -272,7 +272,7 @@ This is a copy of the Models Library's Wolf Sheep Predation model in which the a
 
 Each tick, the model is told (with `decision:context`) that it is a sheep, and what being a sheep means; then every sheep describes what it sees and asks the model to pick the best heading: up, right, down or left. It turns to that heading and moves forward 1. The wolves do the same with a wolf context. The description is the animal's energy and, for each direction within 3 patches, the nearest and the number of green patches and wolves (sheep), or of sheep (wolves). The prompt for one sheep is the sheep context, these lines, and "Answer:".
 
-`setup` selects the model chosen in the MODEL-NAME chooser, by default d1-2B by Liquid AI (`LiquidAI/d1-2B-GGUF:Q4_K_M`), a small general decision model. d1-omni 600M is faster, but it does not understand lists like the ones in this model: it nearly always picks the same direction. The others are in the extension's list too (Tools -> Decision Models). None of them was trained for this model. The context is the model's question, the state lines are what it knows, and up, right, down and left are its options (see the extension's README). To add a model, right-click the chooser, choose Edit, and add a line with its Hugging Face reference or its `.gguf` path in quotes (`~/` means your home folder). The globals `sheep-picks` and `wolf-picks` count the picks of up, right, down and left. The first `setup` downloads llama-server and the model if needed and can take minutes. Each animal is one model call per tick (about 35 ms with d1-2B on an Apple M5 Max), so a tick with 100 animals takes about 3.5 seconds.
+`setup` selects the model chosen in the MODEL-NAME chooser, by default d1-2B by Liquid AI (`LiquidAI/d1-2B-GGUF:Q4_K_M`), a small general decision model. H2O Lightning 4B is a second model to compare with; it is slower, and with the lists of this model it often walks towards a wolf. The others are in the extension's list too (Tools -> Decision Models). None of them was trained for this model. The context is the model's question, the state lines are what it knows, and up, right, down and left are its options (see the extension's README). To add a model, right-click the chooser, choose Edit, and add a line with its Hugging Face reference or its `.gguf` path in quotes (`~/` means your home folder). The globals `sheep-picks` and `wolf-picks` count the picks of up, right, down and left. The first `setup` downloads llama-server and the model if needed and can take minutes. Each animal is one model call per tick (about 35 ms with d1-2B on an Apple M5 Max), so a tick with 100 animals takes about 3.5 seconds.
 
 The original model's copyright and license follow below (CC BY-NC-SA 3.0); this modified version is under the same license.
 
@@ -1611,7 +1611,7 @@ setup</setup>
       <constants>
         <enumeratedValueSet variable="model-name">
           <value value="&quot;LiquidAI/d1-2B-GGUF:Q4_K_M&quot;"></value>
-          <value value="&quot;LiquidAI/d1-omni-600M-GGUF:Q8_0&quot;"></value>
+          <value value="&quot;h2oai/h2o-lightning-4b-gguf:Q4_K_M&quot;"></value>
         </enumeratedValueSet>
       </constants>
     </experiment>

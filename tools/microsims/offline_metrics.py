@@ -4,6 +4,7 @@ Pure functions on data set records (dataset.py) and one probability triple per r
 order left, straight, right.
 """
 
+import itertools
 import math
 import statistics
 
@@ -92,6 +93,32 @@ def summarize(records, probabilities):
             for i, name in enumerate(labels.LABELS)
         },
         "mean_top_probability": statistics.fmean(max(p) for p in probabilities),
+    }
+
+
+def calibration(records, probabilities, bins=10):
+    """Do the probabilities mean what they say? Of the choices given 70%, 70% should be right.
+
+    A choice is right if it is one of the teacher's best actions; states where all three are best are left
+    out. "bins" are groups of equal size by the probability of the choice: (mean probability, share right,
+    states). "error" is the mean gap between the two (the expected calibration error).
+    """
+    rows = sorted(
+        (max(p), agreement(r["best"], choices(p)))
+        for r, p in zip(records, probabilities, strict=True)
+        if len(r["best"]) < 3
+    )
+    edges = [round(i * len(rows) / bins) for i in range(bins + 1)]
+    groups = [rows[a:b] for a, b in itertools.pairwise(edges) if b > a]
+    table = [
+        (statistics.fmean(p for p, _ in g), statistics.fmean(x for _, x in g), len(g))
+        for g in groups
+    ]
+    return {
+        "mean_probability": statistics.fmean(p for p, _ in rows),
+        "share_right": statistics.fmean(x for _, x in rows),
+        "error": sum(abs(p - x) * n for p, x, n in table) / len(rows),
+        "bins": table,
     }
 
 

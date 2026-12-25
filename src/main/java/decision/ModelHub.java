@@ -57,17 +57,18 @@ public final class ModelHub {
   }
 
   /**
-   * For Liquid AI's d1 models. Their repos hold a projector for pictures, which {@code -hf} would
+   * For general decision models. Their repos hold a projector for pictures, which {@code -hf} would
    * download and load, but this extension sends decision models no pictures. A question and its
    * state are read in one batch, so the batch has to be as large as the context (4096).
    */
-  private static final List<String> D1 = List.of("--no-mmproj", "-b", "4096", "-ub", "4096");
+  private static final List<String> DECISION_ARGS =
+      List.of("--no-mmproj", "-b", "4096", "-ub", "4096");
 
   /**
    * The recommended models, only from repos of the models' own makers (the user's decision of
    * 2026-12-25; many makers publish no format that llama.cpp reads). Each must be of a decision
-   * type that the pinned llama.cpp release knows, and must have been tried in NetLogo. (d1-3B was
-   * tried and left out: larger and slower than d1-2B, and worse at obvious choices.)
+   * type that the pinned llama.cpp release knows, run in NetLogo, and do clearly better than chance
+   * in {@code tools/obvious_choices.py}.
    */
   public static final List<Curated> CURATED =
       List.of(
@@ -78,15 +79,15 @@ public final class ModelHub {
               "LiquidAI/d1-2B-GGUF",
               "Q4_K_M",
               1_100_000_000L,
-              D1),
+              DECISION_ARGS),
           new Curated(
-              "d1-omni 600M",
-              "Liquid AI",
-              "The smallest and fastest. Only for a few simple sentences.",
-              "LiquidAI/d1-omni-600M-GGUF",
-              "Q8_0",
-              407_000_000L,
-              D1),
+              "H2O Lightning 4B",
+              "H2O.ai",
+              "A second opinion. Slower, and better with sentences than with lists.",
+              "h2oai/h2o-lightning-4b-gguf",
+              "Q4_K_M",
+              2_709_000_000L,
+              DECISION_ARGS),
           new Curated(
               "NetLogo MicroSims Sheep",
               "Umit Aslan",

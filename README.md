@@ -1,16 +1,25 @@
-# decision: LLM decision models for NetLogo
+# decision: fast decision models for NetLogo
 
-`decision` lets NetLogo turtles choose among labels with a small language model. You build a text
-prompt that describes the turtle's situation; the extension asks a model running locally (llama.cpp's
-`llama-server`, started and stopped by the extension) and returns the label with the highest
-probability. No Python is needed.
+Turtles do not chat with a language model here. They ask a fast **decision model**: it reads a turtle's situation once and gives a
+probability for each of the options you name, without writing any text. On a laptop (Apple M5 Max) that takes about 30 milliseconds.
+
+- **You describe, the model decides.** `decision:pick ["left" "straight" "right"]` returns one of your labels and nothing else;
+  `decision:probabilities` returns how sure the model is of each.
+- **Everything runs on your computer.** The extension downloads, starts and stops llama.cpp's `llama-server` itself. No Python, no account, no
+  cloud.
+- **Use a general decision model, or train your own.** The window Tools -> Decision Models lists general models that work here.
+  A small language model trained for one NetLogo model works the same way: `demo/micro-sims/` has one for sheep.
+
+The idea comes from decision models such as [Jev](https://vercel.com/i/what-is-jev) by TypeSafe AI and the open models that followed it.
+They were made for software that has to choose quickly and often: which team gets a ticket, which button to press. Agents in a
+simulation have to choose quickly and often too.
 
 Status: MVP. Tested on an Apple Silicon Mac with NetLogo 7.1.0-alpha1 (the extension targets the
 NetLogo 7.1 extension API). Windows and Linux code paths exist but are untested.
 
 ## Install
 
-1. Download `decision-0.2.0.zip` from the
+1. Download `decision-0.2.1.zip` from the
    [releases page](https://github.com/aslanumit/netlogo-decision-extension/releases), or build it with
    `sbt packageZip` (see Development).
 2. Unzip it into a folder named `decision` inside NetLogo's extensions folder, so that you get
@@ -257,8 +266,8 @@ the extension, one card each:
 
 | Model | By | Size | Time per decision | Good for | License |
 |---|---|---|---|---|---|
-| d1-2B, `LiquidAI/d1-2B-GGUF:Q4_K_M` | Liquid AI | 1.1 GB | 34 ms | rules, lists and longer descriptions: the one to start with | LFM 1.0 |
-| d1-omni 600M, `LiquidAI/d1-omni-600M-GGUF:Q8_0` | Liquid AI | 0.4 GB | 14 ms | a few simple sentences, not lists | LFM 1.0 |
+| d1-2B, `LiquidAI/d1-2B-GGUF:Q4_K_M` | Liquid AI | 1.1 GB | 27 ms | the one to start with | LFM 1.0 |
+| H2O Lightning 4B, `h2oai/h2o-lightning-4b-gguf:Q4_K_M` | H2O.ai | 2.7 GB | 72 ms | a second opinion: does a result depend on the model? | Apache-2.0 |
 | NetLogo MicroSims Sheep, `umitaslan/NetLogo-MicroSims-Sheep-0.8B-GGUF:BF16` | Umit Aslan | 1.6 GB | 30 ms | only the sheep of `demo/micro-sims/` | CC BY-NC-SA 3.0 |
 
 The first two are general decision models. The list holds only models whose makers publish files for llama.cpp themselves.
@@ -266,15 +275,22 @@ The times are from an M5 Max, for short descriptions. Liquid AI's license (LFM O
 non-commercial use, and commercial use by organizations with less than 10 million US dollars of yearly revenue; read it on
 the model's page.
 
-How well do they understand a situation? 60 made-up situations in the words of `Wolf Sheep Decision`, each with an obvious answer:
+**Do they understand a situation?** General decision models were made for documents and tickets, not for agents, so test one before
+you trust it. `tools/obvious_choices.py` asks 180 made-up questions whose answer nobody doubts, 20 of each kind:
 
-| | Goes to the only grass (chance: 5) | Avoids the only wolf (chance: 15) | Takes the grass without a wolf (chance: 5) |
+| Right answers of 20 | By chance | d1-2B | H2O Lightning 4B |
 |---|---|---|---|
-| d1-2B | 20 of 20 | 20 of 20 | 20 of 20 |
-| d1-omni 600M | 5 | 15 | 5 |
+| Sheep, told as a list: go to the only grass | 5 | 20 | 20 |
+| ... avoid the only wolf | 15 | 20 | 2 |
+| ... grass on two sides, a wolf on one | 5 | 20 | 12 |
+| Sheep, told in sentences: go to the only grass | 5 | 20 | 20 |
+| ... avoid the only wolf | 15 | 20 | 20 |
+| ... grass on two sides, a wolf on one | 5 | 20 | 18 |
+| Driving: speed up, keep the speed or brake | 7 | 20 | 13 |
+| Following a rule ("people who feel ill stay home") | 10 | 20 | 20 |
+| Comparing numbers ("sells above a price of 100") | 7 | 9 | 6 |
 
-d1-omni picked the same direction every time. With single sentences ("There is grass on the left.") it finds what the question is
-about, but it also goes to what it should avoid. Try a model on situations with an obvious answer before you trust it with others.
+The last row is a warning: do the arithmetic in NetLogo and tell the model the result ("the price is high").
 
 - **Download** fetches a model, with a progress bar and **Cancel** in its card. **Update** appears when
   huggingface.co has a newer version than the one on this computer.
@@ -403,7 +419,7 @@ Prerequisites: JDK 17 to 21 (sbt 1.10 does not run on newer JDKs), `sbt` 1.10.x.
 ```
 export JAVA_HOME=/opt/homebrew/opt/openjdk@21   # or any JDK 17-21
 sbt test          # unit tests, NetLogo language tests (tests.txt), shared-server test; fake server only
-sbt packageZip    # builds decision-0.2.0.zip (jars, demo/, README.md, licenses)
+sbt packageZip    # builds decision-0.2.1.zip (jars, demo/, README.md, licenses)
 google-java-format --dry-run --set-exit-if-changed src/main/java/decision/*.java src/test/java/*.java
 ```
 
