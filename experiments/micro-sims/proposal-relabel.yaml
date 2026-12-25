@@ -1,0 +1,15 @@
+# In force since 2026-12-22: config.yaml holds these settings (for the sheep). Kept as the record of
+# the proposal and as an example for the next one.
+# The proposal: the same sheep states, labelled by the offline teacher, with
+# the grass that three steps can reach in the text view. Only the keys that differ from config.yaml.
+# Build the sets for review with
+#   python -m tools.microsims.dataset --species sheep --proposal experiments/micro-sims/proposal-relabel.yaml
+# Report: docs/reports/2026-12-22-relabelled-sheep-sets.md
+datasets_dir: datasets-relabel
+
+teacher:
+  source: offline  # 100,000 rollouts per action (teacher.offline_rollouts) instead of 400
+
+text_view:
+  sheep:
+    grass_radius: 3.75  # was 3; the third step can end on a patch whose centre is 3.71 away

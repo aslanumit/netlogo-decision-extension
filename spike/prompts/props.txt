@@ -1,0 +1,4 @@
+Turtle properties. who 7, xcor 3.5, ycor -2, pcolor 55.
+Choose: A=north, B=east, C=south, D=west, E=stay.
+xcor 3.5, ycor -2, pcolor 55.
+Answer:

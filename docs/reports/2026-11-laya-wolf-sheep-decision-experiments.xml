@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Extra BehaviorSpace experiments for demo/Wolf Sheep Decision.nlogox, used by
+     docs/reports/2026-11-laya-smoke.md through netlogo-headless.sh setup-file. -->
+<experiments>
+  <experiment name="smoke-laya" repetitions="1" sequentialRunOrder="true" runMetricsEveryStep="true" timeLimit="3">
+    <setup>setup</setup>
+    <go>go</go>
+    <metrics>
+      <metric>count sheep</metric>
+      <metric>count wolves</metric>
+      <metric>sheep-picks</metric>
+      <metric>wolf-picks</metric>
+    </metrics>
+    <constants>
+      <enumeratedValueSet variable="model-name">
+        <value value="&quot;ggml-org/Laya-GGUF:BF16&quot;"></value>
+      </enumeratedValueSet>
+    </constants>
+  </experiment>
+  <experiment name="timing" repetitions="1" sequentialRunOrder="true" runMetricsEveryStep="false" timeLimit="1">
+    <setup>random-seed 1
+setup</setup>
+    <go>decision:context sheep-context
+let s one-of sheep
+ask s [ decision:describe-state state-text ]
+ask s [ let warm decision:pick [ "up" "right" "down" "left" ] ]
+reset-timer
+ask s [ repeat 100 [ let p decision:pick [ "up" "right" "down" "left" ] ] ]
+set max-sheep timer * 10
+tick</go>
+    <metrics>
+      <metric>max-sheep</metric>
+    </metrics>
+    <constants>
+      <enumeratedValueSet variable="model-name">
+        <value value="&quot;ggml-org/Qwen3.5-0.8B-Base-GGUF:BF16&quot;"></value>
+        <value value="&quot;ggml-org/Laya-GGUF:BF16&quot;"></value>
+      </enumeratedValueSet>
+    </constants>
+  </experiment>
+</experiments>

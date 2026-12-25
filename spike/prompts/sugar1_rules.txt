@@ -1,0 +1,8 @@
+Sugarscape rules. The world is a 50 by 50 grid of squares that wraps around at the edges. Each square holds 0 to 4 sugar. Each tick, every agent chooses a move from the same snapshot of the world. Then the agents move one at a time in random order; an agent whose target square was taken by an earlier mover stays where it is. After moving, an agent eats all the sugar on its square and burns sugar equal to its metabolism. An agent whose sugar falls to zero or below dies. At the end of each tick, every square grows back to its full sugar. An agent sees along four straight lines, north, east, south and west, as far as its vision. Moves A to D go to the free square with the most sugar in that direction, the nearest one if several tie; E stays. The goal is to stay alive and hold as much sugar as possible.
+Sugarscape agent. sugar 12, metabolism 2, vision 4.
+A=north: sugar 3, distance 2
+B=east: sugar 4, distance 1
+C=south: no free patch
+D=west: sugar 2, distance 3
+E=stay: sugar 1
+Answer:

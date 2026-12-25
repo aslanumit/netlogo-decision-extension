@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Checks what run-micro-sims reports (plan Task 2 Step 2), on the unchanged library copy
+     demo/micro-sims/Wolf Sheep Predation - Micro-Sims Cognitive Model.nlogox.
+     Each run sets up a random local state and runs 2 and then 30 rollouts. The metric lists what the
+     main model receives (action, reward) next to the per-action sample counts and reward sums. -->
+<experiments>
+  <experiment name="pick-best-check" repetitions="3" sequentialRunOrder="true" runMetricsEveryStep="false" timeLimit="1">
+    <setup>random-seed behaviorspace-run-number
+setup-random</setup>
+    <go>tick</go>
+    <metrics>
+      <metric>(list (map last (run-micro-sims 2)) samples rewards)</metric>
+      <metric>(list (map last (run-micro-sims 30)) samples rewards)</metric>
+    </metrics>
+    <constants>
+      <enumeratedValueSet variable="markings"><value value="&quot;none&quot;"></value></enumeratedValueSet>
+      <enumeratedValueSet variable="ego-breed"><value value="&quot;sheep&quot;"></value></enumeratedValueSet>
+      <enumeratedValueSet variable="vision"><value value="5"></value></enumeratedValueSet>
+      <enumeratedValueSet variable="sim-length"><value value="3"></value></enumeratedValueSet>
+    </constants>
+  </experiment>
+</experiments>

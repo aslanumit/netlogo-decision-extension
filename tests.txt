@@ -1,0 +1,331 @@
+ExtensionLoads
+  extensions [decision]
+  O> crt 1
+  count turtles => 1
+
+PromptAssembly
+  extensions [decision]
+  O> decision:context "Rules."
+  O> crt 2
+  O> ask turtle 0 [ decision:describe-state "energy 3." ]
+  [decision:prompt] of turtle 0 => "Rules.\nenergy 3.\nAnswer:"
+  [decision:prompt] of turtle 1 => "Rules.\nAnswer:"
+
+PropertiesLine
+  extensions [decision]
+  breed [sheep a-sheep]
+  sheep-own [energy]
+  patches-own [grass]
+  O> create-sheep 1 [ setxy 3.5 -2 set color 15 set energy 7 ask patch-here [ set pcolor 55 set grass 2 ] decision:include-properties ["xcor" "ycor" "color" "pcolor" "energy" "grass"] ]
+  [decision:prompt] of a-sheep 0 => "xcor 3.5, ycor -2, color 15, pcolor 55, energy 7, grass 2.\nAnswer:"
+  O> ask a-sheep 0 [ set energy 8 ]
+  [decision:prompt] of a-sheep 0 => "xcor 3.5, ycor -2, color 15, pcolor 55, energy 8, grass 2.\nAnswer:"
+
+UnknownProperty
+  extensions [decision]
+  O> crt 1
+  O> ask turtle 0 [ decision:include-properties ["foo"] ] => ERROR Extension exception: decision: unknown property "foo".
+
+NonStringProperty
+  extensions [decision]
+  O> crt 1
+  O> ask turtle 0 [ decision:include-properties [1] ] => ERROR Extension exception: decision: properties must be a list of strings.
+
+TurtleOnly
+  extensions [decision]
+  O> decision:describe-state "x" => COMPILER ERROR You can't use DECISION:DESCRIBE-STATE in an observer context, because DECISION:DESCRIBE-STATE is turtle-only.
+
+ClearAllClears
+  extensions [decision]
+  O> decision:context "Rules."
+  O> crt 1
+  O> ask turtle 0 [ decision:describe-state "s" decision:include-properties ["xcor"] ]
+  O> ca
+  O> crt 1
+  [decision:prompt] of turtle 0 => "Answer:"
+
+ProbabilitiesAndPick
+  extensions [decision]
+  O> decision:set-server-path "target/fake-llama-server"
+  O> decision:select-model "fake/model"
+  O> crt 1
+  map [p -> precision p 6] [decision:probabilities ["A" "B" "C"]] of turtle 0 => [0.166667 0.333333 0.5]
+  [decision:pick ["A" "B" "C"]] of turtle 0 => "C"
+
+TieIsReproducible
+  extensions [decision]
+  globals [first-picks second-picks]
+  O> decision:set-server-path "target/fake-llama-server"
+  O> decision:select-model "fake/model"
+  O> decision:context "TIE"
+  O> crt 1
+  O> random-seed 1
+  O> set first-picks [n-values 10 [decision:pick ["A" "B" "C" "D" "E"]]] of turtle 0
+  O> random-seed 1
+  O> set second-picks [n-values 10 [decision:pick ["A" "B" "C" "D" "E"]]] of turtle 0
+  first-picks = second-picks => true
+  length remove-duplicates first-picks > 1 => true
+
+NoModel
+  extensions [decision]
+  O> crt 1
+  [decision:pick ["A" "B"]] of turtle 0 => ERROR Extension exception: decision: no model selected. Call decision:select-model first.
+  [decision:probabilities ["A" "B"]] of turtle 0 => ERROR Extension exception: decision: no model selected. Call decision:select-model first.
+
+MultiTokenLabelErrors
+  extensions [decision]
+  O> decision:set-server-path "target/fake-llama-server"
+  O> decision:select-model "fake/model"
+  O> crt 1
+  [decision:pick ["turn-left" "go"]] of turtle 0 => ERROR Extension exception: decision: label "turn-left" is not a single token for this model.
+  [decision:probabilities ["turn-left" "go"]] of turtle 0 => ERROR Extension exception: decision: label "turn-left" is not a single token for this model.
+
+BadLabels
+  extensions [decision]
+  O> decision:set-server-path "target/fake-llama-server"
+  O> decision:select-model "fake/model"
+  O> crt 1
+  [decision:probabilities []] of turtle 0 => ERROR Extension exception: decision: labels must be a non-empty list of distinct strings.
+  [decision:probabilities ["A" "A"]] of turtle 0 => ERROR Extension exception: decision: labels must be a non-empty list of distinct strings.
+  [decision:probabilities [1 2]] of turtle 0 => ERROR Extension exception: decision: labels must be a non-empty list of distinct strings.
+  [decision:pick []] of turtle 0 => ERROR Extension exception: decision: labels must be a non-empty list of distinct strings.
+  [decision:pick ["A" "A"]] of turtle 0 => ERROR Extension exception: decision: labels must be a non-empty list of distinct strings.
+  [decision:pick [1 2]] of turtle 0 => ERROR Extension exception: decision: labels must be a non-empty list of distinct strings.
+
+ClearAllKeepsModel
+  extensions [decision]
+  O> decision:set-server-path "target/fake-llama-server"
+  O> decision:select-model "fake/model"
+  O> ca
+  O> crt 1
+  [decision:pick ["A" "B" "C"]] of turtle 0 => "C"
+
+BadModelReference
+  extensions [decision]
+  O> decision:select-model "no slash" => ERROR Extension exception: decision: model must be a .gguf path or a Hugging Face <user>/<repo>[:quant] reference.
+
+DecisionPickAndProbabilities
+  extensions [decision]
+  O> decision:set-server-path "target/fake-llama-server"
+  O> decision:select-model "target/fake-laya-decision.gguf"
+  O> crt 1
+  map [p -> precision p 6] [decision:probabilities ["turn left" "go straight" "turn right"]] of turtle 0 => [0.166667 0.333333 0.5]
+  [decision:pick ["turn left" "go straight" "turn right"]] of turtle 0 => "turn right"
+
+DecisionPromptMapping
+  extensions [decision]
+  O> decision:set-server-path "target/fake-llama-server"
+  O> decision:select-model "target/fake-laya-decision.gguf"
+  O> decision:context "Pick a heading."
+  O> crt 1
+  O> ask turtle 0 [ decision:describe-state "energy 3" ]
+  [decision:prompt] of turtle 0 => "Pick a heading.\nenergy 3"
+  O> decision:context ""
+  [decision:prompt] of turtle 0 => "Pick the best option.\nenergy 3"
+  O> ask turtle 0 [ decision:include-properties ["xcor"] ]
+  [decision:prompt] of turtle 0 => "Pick the best option.\nxcor 0.\nenergy 3"
+
+DecisionTieIsReproducible
+  extensions [decision]
+  globals [first-picks second-picks]
+  O> decision:set-server-path "target/fake-llama-server"
+  O> decision:select-model "target/fake-laya-decision.gguf"
+  O> crt 1
+  O> ask turtle 0 [ decision:describe-state "TIE" ]
+  O> random-seed 1
+  O> set first-picks [n-values 10 [decision:pick ["A" "B" "C" "D" "E"]]] of turtle 0
+  O> random-seed 1
+  O> set second-picks [n-values 10 [decision:pick ["A" "B" "C" "D" "E"]]] of turtle 0
+  first-picks = second-picks => true
+  length remove-duplicates first-picks > 1 => true
+
+DecisionSingleLabel
+  extensions [decision]
+  O> decision:set-server-path "target/fake-llama-server"
+  O> decision:select-model "target/fake-laya-decision.gguf"
+  O> crt 1
+  [decision:probabilities ["only"]] of turtle 0 => [1]
+  [decision:pick ["only"]] of turtle 0 => "only"
+
+DecisionContextTooLong
+  extensions [decision]
+  O> decision:set-server-path "target/fake-llama-server"
+  O> decision:select-model "target/fake-laya-decision.gguf"
+  O> decision:context reduce word n-values 80 ["x"]
+  O> crt 1
+  [decision:pick ["A" "B"]] of turtle 0 => ERROR Extension exception: decision: the context and labels need 106 tokens including a safety margin, but this model allows 100 for them. Shorten the context or the labels.
+
+DecisionLabelTooLong
+  extensions [decision]
+  O> decision:set-server-path "target/fake-llama-server"
+  O> decision:select-model "target/fake-laya-decision.gguf"
+  O> crt 1
+  [decision:probabilities (list (reduce word n-values 47 ["y"]) "B")] of turtle 0 => ERROR Extension exception: decision: label "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy" is 47 tokens; this model allows at most 46 tokens per label (48 less a safety margin of 2).
+
+DecisionKevNotChecked
+  extensions [decision]
+  O> decision:set-server-path "target/fake-llama-server"
+  O> decision:select-model "target/fake-kev-decision.gguf"
+  O> decision:context reduce word n-values 200 ["x"]
+  O> crt 1
+  [decision:pick ["A" "B"]] of turtle 0 => "B"
+
+DecisionMissingBudget
+  extensions [decision]
+  O> decision:set-server-path "target/fake-llama-server"
+  O> decision:select-model "target/fake-laya-nobudget-decision.gguf" => ERROR Extension exception: decision: this Laya model file has no max_head_tokens; cannot check prompt lengths.
+  O> crt 1
+  [decision:pick ["A" "B"]] of turtle 0 => ERROR Extension exception: decision: no model selected. Call decision:select-model first.
+
+DecisionServerRejects
+  extensions [decision]
+  O> decision:set-server-path "target/fake-llama-server"
+  O> decision:select-model "target/fake-laya-decision.gguf"
+  O> crt 1
+  O> ask turtle 0 [ decision:describe-state "REJECT" ]
+  [decision:pick ["A" "B"]] of turtle 0 => ERROR Extension exception: decision: llama-server /v1/systemone returned HTTP 400: {"error":{"code":400,"message":"this model answers exactly one question"}}
+
+DecisionThenTokenModel
+  extensions [decision]
+  O> decision:set-server-path "target/fake-llama-server"
+  O> decision:select-model "target/fake-laya-decision.gguf"
+  O> decision:select-model "fake/model"
+  O> crt 1
+  [decision:prompt] of turtle 0 => "Answer:"
+  [decision:pick ["A" "B" "C"]] of turtle 0 => "C"
+  [decision:pick ["turn-left" "go"]] of turtle 0 => ERROR Extension exception: decision: label "turn-left" is not a single token for this model.
+
+LookNeedsCapture
+  extensions [decision]
+  O> crt 1
+  O> ask turtle 0 [ decision:look 2 ] => ERROR Extension exception: decision: no captured view. Call decision:capture-view first.
+
+LookRadiusRange
+  extensions [decision]
+  O> crt 1
+  O> decision:capture-view
+  O> ask turtle 0 [ decision:look -1 ] => ERROR Extension exception: decision: the look radius must be between 0 and 5 in this world.
+  O> ask turtle 0 [ decision:look 5.5 ] => ERROR Extension exception: decision: the look radius must be between 0 and 5 in this world.
+  O> ask turtle 0 [ decision:look 5 ]
+  [decision:prompt] of turtle 0 => "[snapshot 352x352]\nAnswer:"
+
+LookTurtleOnly
+  extensions [decision]
+  O> decision:look 2 => COMPILER ERROR You can't use DECISION:LOOK in an observer context, because DECISION:LOOK is turtle-only.
+
+SnapshotPromptLine
+  extensions [decision]
+  O> decision:context "Rules."
+  O> crt 2
+  O> decision:capture-view
+  O> ask turtle 0 [ decision:look 2 ]
+  [decision:prompt] of turtle 0 => "[snapshot 160x160]\nRules.\nAnswer:"
+  [decision:prompt] of turtle 1 => "Rules.\nAnswer:"
+  O> ask turtle 0 [ decision:forget-look ]
+  [decision:prompt] of turtle 0 => "Rules.\nAnswer:"
+  O> ask turtle 1 [ decision:forget-look ]
+
+SnapshotScale
+  extensions [decision]
+  O> crt 1
+  O> decision:set-snapshot-scale 10
+  O> decision:capture-view
+  O> ask turtle 0 [ decision:look 1.5 ]
+  [decision:prompt] of turtle 0 => "[snapshot 50x50]\nAnswer:"
+  O> decision:set-snapshot-scale 4
+  O> ask turtle 0 [ decision:look 1 ] => ERROR Extension exception: decision: no captured view. Call decision:capture-view first.
+  O> decision:set-snapshot-scale 0 => ERROR Extension exception: decision: the snapshot scale must be a whole number between 1 and 128 pixels per patch.
+  O> decision:set-snapshot-scale 2.5 => ERROR Extension exception: decision: the snapshot scale must be a whole number between 1 and 128 pixels per patch.
+  O> decision:set-snapshot-scale 129 => ERROR Extension exception: decision: the snapshot scale must be a whole number between 1 and 128 pixels per patch.
+
+SnapshotOrientation
+  extensions [decision]
+  O> crt 1
+  O> decision:set-snapshot-orientation "north-up"
+  O> decision:capture-view
+  O> ask turtle 0 [ decision:look 2 ]
+  [decision:prompt] of turtle 0 => "[snapshot 160x160]\nAnswer:"
+  O> decision:set-snapshot-orientation "heading-up"
+  O> ask turtle 0 [ decision:look 2 ]
+  O> decision:set-snapshot-orientation "east-up" => ERROR Extension exception: decision: the snapshot orientation must be "heading-up" or "north-up".
+
+ExportLook
+  extensions [decision]
+  O> crt 1
+  O> ask turtle 0 [ decision:export-look "target/look-language-test.png" ] => ERROR Extension exception: decision: this turtle has no snapshot. Call decision:look first.
+  O> decision:capture-view
+  O> ask turtle 0 [ decision:look 2 decision:export-look "target/look-language-test.png" ]
+  file-exists? "target/look-language-test.png" => true
+
+ClearAllDropsCapture
+  extensions [decision]
+  O> crt 1
+  O> decision:capture-view
+  O> ask turtle 0 [ decision:look 1 ]
+  O> ca
+  O> crt 1
+  [decision:prompt] of turtle 0 => "Answer:"
+  O> ask turtle 0 [ decision:look 1 ] => ERROR Extension exception: decision: no captured view. Call decision:capture-view first.
+
+SnapshotPick
+  extensions [decision]
+  O> decision:set-server-path "target/fake-llama-server"
+  O> decision:set-projector "target/fake-mmproj.gguf"
+  O> decision:select-model "target/fake-model.gguf"
+  O> crt 1
+  [decision:pick ["A" "B" "C"]] of turtle 0 => "C"
+  O> decision:capture-view
+  O> ask turtle 0 [ decision:look 2 ]
+  map [p -> precision p 6] [decision:probabilities ["A" "B" "C"]] of turtle 0 => [0.5 0.333333 0.166667]
+  [decision:pick ["A" "B" "C"]] of turtle 0 => "A"
+  O> ask turtle 0 [ decision:forget-look ]
+  [decision:pick ["A" "B" "C"]] of turtle 0 => "C"
+
+SnapshotNeedsProjector
+  extensions [decision]
+  O> decision:set-server-path "target/fake-llama-server"
+  O> decision:select-model "target/fake-model.gguf"
+  O> crt 1
+  O> decision:capture-view
+  O> ask turtle 0 [ decision:look 2 ]
+  [decision:pick ["A" "B"]] of turtle 0 => ERROR Extension exception: decision: the selected model cannot take pictures. Select a model with a projector (decision:set-projector for a .gguf file).
+  O> ask turtle 0 [ decision:forget-look ]
+  [decision:pick ["A" "B"]] of turtle 0 => "B"
+
+ProjectorCleared
+  extensions [decision]
+  O> decision:set-server-path "target/fake-llama-server"
+  O> decision:set-projector "target/fake-mmproj.gguf"
+  O> decision:set-projector ""
+  O> decision:select-model "target/fake-model.gguf"
+  O> crt 1
+  O> decision:capture-view
+  O> ask turtle 0 [ decision:look 2 ]
+  [decision:pick ["A" "B"]] of turtle 0 => ERROR Extension exception: decision: the selected model cannot take pictures. Select a model with a projector (decision:set-projector for a .gguf file).
+
+ProjectorMustBeGguf
+  extensions [decision]
+  O> decision:set-projector "target/fake-llama-server" => ERROR Extension exception: decision: the projector must be a .gguf file.
+
+SnapshotDecisionModel
+  extensions [decision]
+  O> decision:set-server-path "target/fake-llama-server"
+  O> decision:select-model "target/fake-kev-decision.gguf"
+  O> crt 1
+  O> decision:capture-view
+  O> ask turtle 0 [ decision:look 2 ]
+  [decision:prompt] of turtle 0 => "[snapshot 160x160]\nPick the best option."
+  [decision:pick ["A" "B"]] of turtle 0 => ERROR Extension exception: decision: snapshots are not supported for native decision models.
+
+LongContextIsReadOnceAndPicksWork
+  extensions [decision]
+  O> decision:set-server-path "target/fake-llama-server"
+  O> decision:select-model "fake/model"
+  O> decision:context reduce word n-values 500 ["x"]
+  O> crt 3 [ decision:describe-state (word "energy " who) ]
+  [decision:pick ["A" "B" "C"]] of turtle 0 => "C"
+  [decision:pick ["A" "B" "C"]] of turtle 1 => "C"
+  [decision:pick ["A" "B" "C"]] of turtle 1 => "C"
+  O> decision:context "Short."
+  [decision:prompt] of turtle 2 => "Short.\nenergy 2\nAnswer:"
+  [decision:pick ["A" "B" "C"]] of turtle 2 => "C"

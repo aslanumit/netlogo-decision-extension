@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Times export-view in headless NetLogo (plan Task 1 Step 8) on the unchanged library copy
+     demo/micro-sims/Wolf Sheep Predation - Micro-Sims.nlogox, with random animals.
+     set-patch-size comes before setup: after setup it ended the run at step 0.
+     "plain" runs 200 ticks; "with-view" also writes the whole view at 32 pixels per patch each
+     tick. The difference in the timer metric is the cost of 200 renders. -->
+<experiments>
+  <experiment name="plain" repetitions="1" sequentialRunOrder="true" runMetricsEveryStep="false" timeLimit="200">
+    <setup>set-patch-size 32
+random-seed 1
+setup
+reset-timer</setup>
+    <go>go</go>
+    <metrics><metric>timer</metric><metric>patch-size</metric></metrics>
+    <constants>
+      <enumeratedValueSet variable="show-micro-sims"><value value="&quot;none&quot;"></value></enumeratedValueSet>
+      <enumeratedValueSet variable="sheep-sim-num"><value value="1"></value></enumeratedValueSet>
+      <enumeratedValueSet variable="wolf-sim-num"><value value="1"></value></enumeratedValueSet>
+    </constants>
+  </experiment>
+  <experiment name="with-view" repetitions="1" sequentialRunOrder="true" runMetricsEveryStep="false" timeLimit="200">
+    <setup>set-patch-size 32
+random-seed 1
+setup
+reset-timer</setup>
+    <go>go
+export-view "VIEWFILE"</go>
+    <metrics><metric>timer</metric><metric>patch-size</metric></metrics>
+    <constants>
+      <enumeratedValueSet variable="show-micro-sims"><value value="&quot;none&quot;"></value></enumeratedValueSet>
+      <enumeratedValueSet variable="sheep-sim-num"><value value="1"></value></enumeratedValueSet>
+      <enumeratedValueSet variable="wolf-sim-num"><value value="1"></value></enumeratedValueSet>
+    </constants>
+  </experiment>
+</experiments>

@@ -1,0 +1,206 @@
+# Settings of the micro-sims pipeline (plan Tasks 4 to 6): everything that shapes the training
+# data, the prompts and the training runs. This file is the authority for exact values; the
+# plan's "Current state" section says what is done and what is open. Changes to the prompt, the
+# labels, the data sets and the training settings are the author's decisions.
+# Paths are relative to the repository root. Run with:
+#   conda run -n decision-tools python -m tools.microsims.collect --set sample
+
+netlogo: "/Applications/NetLogo 7.1.0-alpha1/netlogo-headless.sh"
+java_home: /opt/homebrew/opt/openjdk@21
+model: "demo/micro-sims/Wolf Sheep Predation - Decision.nlogox"
+data_dir: data/micro-sims
+threads: 8
+
+# What an animal perceives. The paper's values where it states them.
+world:
+  vision: 5            # patches; also the snapshot radius (352 x 352 pixels at 32 pixels per patch)
+  death_penalty: -1000 # reward of a rollout step in which the animal dies
+
+# The snapshots. The models get no picture since 2026-12-23 (the author's decision): the sheep model
+# trained with pictures decided as well without them (agreement 67.8% against 68.6%, regret 11.28
+# against 11.17), and a decision without one is faster. Collection still takes one per example,
+# for the pages that people look at. The other keys say how a snapshot looks.
+snapshot:
+  send: false            # whether a model gets the picture next to the text
+  highlight: red arrow   # "red arrow": a red arrow drawn on top of the animal in its own snapshot,
+                         # pointing along its heading; "none": no highlight
+  orientation: north-up   # "north-up": as the view shows it, the animal's heading is in the text;
+                          # "heading-up": turned so that the animal faces up
+  animal_shapes: library  # "library": the model's sheep and wolf shapes (sizes 1.5 and 2; they do not
+                          # show the heading); "arrows": every animal is an arrow of size 1
+
+# The text a model gets, one template per species: the world, the rules and how to read the numbers.
+# The text view of the surroundings goes before the closing question. Sheep: approved by the author
+# on 2026-12-23. Wolves: a draft in the same style, not reviewed yet. The fields are filled with the
+# animal's values ({energy}, {vision}), the settings of the text view ({listed-animals},
+# {grass-radius}) and the rule values ({grass-gain}, ...). In the simulation the rule values come
+# from the model's sliders; for the training prompts they are `values`, the slider values that the
+# examples were collected with. The teacher's rollouts do not model births or regrowth.
+prompt:
+  sheep: |-
+    You are a sheep. The world is made of square patches, each either grass or bare ground.
+    Each step, every sheep and wolf turns 30 degrees left, goes straight, or turns 30 degrees right, and then moves 1 patch forward.
+    A step costs you 1 energy. If you land on grass, you eat it and gain {grass-gain} energy; the patch grows back after about {regrowth} steps. Above {birth-energy} energy you give birth, which costs you {birth-cost} energy. Below 0 energy you die.
+    A wolf that lands on your patch eats one sheep there.
+    You see wolves and sheep within {vision} patches (the {listed-animals} nearest of each are listed) and grass within {grass-radius} patches.
+    Positions are in patches from you: the first number is how far ahead (negative: behind you), the second how far to your right (negative: to your left); for grass, to the centre of the patch. Facing is the way a wolf faces, in degrees relative to you: 0 is the same way as you, 90 is to your right, -90 to your left, 180 the opposite way.
+    Your energy: {energy}
+    Which way do you go: left, straight or right?
+  wolf: |-
+    You are a wolf. The world is made of square patches, each either grass or bare ground.
+    Each step, every sheep and wolf turns 30 degrees left, goes straight, or turns 30 degrees right, and then moves 1 patch forward.
+    A step costs you 1 energy. If you land on a patch with a sheep, you eat one sheep there and gain {wolf-gain-percent}% of its energy. Above {birth-energy} energy you give birth, which costs you {birth-cost} energy. Below 0 energy you die.
+    You see sheep and wolves within {vision} patches (the {listed-animals} nearest of each are listed).
+    Positions are in patches from you: the first number is how far ahead (negative: behind you), the second how far to your right (negative: to your left). Facing is the way an animal faces, in degrees relative to you: 0 is the same way as you, 90 is to your right, -90 to your left, 180 the opposite way.
+    Your energy: {energy}
+    Which way do you go: left, straight or right?
+  values:
+    sheep: {grass-gain: 5, regrowth: 30, birth-energy: 70, birth-cost: 7}
+    wolves: {wolf-gain-percent: 70, birth-energy: 70, birth-cost: 7}
+  labels: [left, straight, right]
+
+# The teacher: rollouts of the library's cognitive model, the same number for each first action.
+teacher:
+  rollouts: 400 # per first action, used for the targets with `source: netlogo`. Gate G2 (2026-12-15): more than the 50 of
+                # gate G1. On 606 sheep states with 800 rollouts, two independent sets agreed on
+                # the best action in 82% / 87% / 90% / 93% of all states at 50 / 100 / 200 / 400,
+                # and the reward lost by the choice fell from 4.4 to 0.6 (reliability.py). The
+                # sets below collect 400, so any smaller number can be used without new runs.
+  length: 3     # ticks per rollout; the paper's curves level off at 3
+  discount: 0.8 # fixed in the library model's code; used here to recognise deaths in rewards and
+                # by the offline teacher
+  # Where the data sets' teacher values come from, as one value or per species. "netlogo": the
+  # rollout rewards in the collected rows (`rollouts` of them); "offline": the same rollouts
+  # repeated in C from the rows' view column (tools/microsims/teacher.py). Sheep offline since
+  # 2026-12-22 (docs/reports/2026-12-22-relabelled-sheep-sets.md); not decided for the wolves.
+  source: {sheep: offline, wolves: netlogo}
+  offline_rollouts: 100000 # per first action, for the offline teacher
+
+# From rollout rewards to one training label per example.
+# "sample": draw the label from softmax(Q / tau); "argmax": the best action, drawn at random among
+# equally good ones. One value or per species. Sheep: argmax since 2026-12-22 (the author's decision;
+# before, about 15% of the labels were not a best action). Not decided for the wolves.
+labels:
+  rule: {sheep: argmax, wolves: sample}
+  tau: 1.0      # in energy units; Q is the mean discounted reward of an action
+  seed: 0
+
+# The episodes the examples are taken from. The collected species is driven by rollouts of mixed
+# strength (1 rollout is random movement); the other species moves randomly.
+episodes:
+  behaviour_rollouts: [1, 3, 10, 20]
+  behaviour_length: 3
+  collect_from_tick: 50
+
+# One entry per data set. Seeds are seed_base + run number, so sets never share an episode.
+# Runs = repetitions x number of behaviour_rollouts values. collect_probability is the chance per
+# animal and tick, as one number or per species. "size" is the number of examples kept, drawn at
+# random from what was collected (dataset.py), as one number or per species; the probabilities
+# leave a margin above it.
+sets:
+  sample:   # for the sample sheet and the reliability check. This set and the next were collected
+            # before the view column existed, so they cannot be used with text_view
+    seed_base: 900000
+    repetitions: 1
+    ticks: 200
+    collect_probability: 0.01
+    teacher_rollouts: 200  # more than the setting above, so that the check can split them
+  reliability:  # for choosing the number of teacher rollouts: 800, so that halves of 400 can be compared
+    seed_base: 910000
+    repetitions: 1
+    ticks: 200
+    collect_probability: {sheep: 0.005, wolves: 0.015}
+    teacher_rollouts: 800
+  train:    # gate G1 (2026-12-15): start with 5,000 per species, grow only if validation improves.
+            # sheep-danger used all 7,791 collected sheep states (null); no clear gain
+    seed_base: 100000
+    teacher_rollouts: 400
+    repetitions: 10
+    ticks: 300
+    collect_probability: {sheep: 0.004, wolves: 0.012}
+    size: {sheep: 5000, wolves: 5000}  # null: all that were collected
+    # Gate G2 (2026-12-15): thin out the wolves' exact three-way ties (48% of what was
+    # collected; no sheep within reach, the label is a uniform draw). They make up this share of
+    # the training set; validation and test keep the collected mix.
+    three_way_tie_share: {wolves: 0.2}
+    # The author's decision of 2026-12-24: next to these, all choices between more and less contested
+    # grass (contest.py) from 4 worlds of the trained sheep sheep-patches-seed1. They are 1.3% of the
+    # collected states, and the model had not learned them. The worlds have their own seeds (500000 +
+    # run number). Never add states from the seeds of the comparison (400000 + run number).
+    contested:
+      sheep:
+        states: simulations/play-seed1-35/states-model  # under data_dir; simulate.py --collect-probability
+        gap: 0.3  # the least difference in expected rivals between two grass patches
+  val:
+    seed_base: 200000
+    teacher_rollouts: 400
+    repetitions: 4
+    ticks: 300
+    collect_probability: {sheep: 0.004, wolves: 0.012}
+    size: 2000
+  test:     # used for nothing but the final evaluations
+    seed_base: 300000
+    teacher_rollouts: 400
+    repetitions: 4
+    ticks: 300
+    collect_probability: {sheep: 0.004, wolves: 0.012}
+    size: 2000
+
+# Text view: the surroundings as text, put before the prompt's closing question when the data sets
+# are built (tools/microsims/textview.py) and by the Decision model in the simulation. Where each
+# move lands the animal, the nearest others, and for sheep the grass patches within a radius, as
+# patches ahead of the animal and to its right (one decimal), a facing in whole degrees (-179 to 180);
+# halves are rounded up. Format of 2026-12-23, after a run with angles and distances (sheep-text-only).
+# facing: the species whose facing is given ("wolves", "sheep", "both" or "none"). The teacher
+# knows every heading. For sheep, the best possible agreement without the wolves' facing is 63%
+# (regret 12.1), without the other sheep's 96% (0.04). Not decided for the wolves.
+# grass_radius 0 leaves the grass list out.
+text_view:
+  enabled: true
+  sheep:
+    animal_limit: 6
+    facing: wolves
+    grass_radius: 3.75 # 3 until 2026-12-22; the third step can end on a patch whose centre is 3.71 away
+  wolves:
+    animal_limit: 6
+    facing: both
+    grass_radius: 0
+
+# Training (plan Task 6): LoRA on Qwen3.5-0.8B-Base with mlx-vlm's stock trainer, on the plain
+# layout (text, "Answer: <label>"; no chat markers); the loss covers the label's token only.
+# One model per species.
+# Every run starts from base_model with fresh adapters, in a folder of its own (train.py --name,
+# required; an existing run folder is refused). No run without the author's go.
+training:
+  python: /opt/homebrew/Caskroom/miniforge/base/envs/decision-train/bin/python  # the env with mlx-vlm
+  base_model: ~/.cache/huggingface/hub/models--Qwen--Qwen3.5-0.8B-Base/snapshots/dc7cdfe2ee4154fa7e30f5b51ca41bfa40174e68
+  lora_rank: 8
+  lora_alpha: 16
+  learning_rate: 1.0e-4  # at the start
+  # How it changes over the run: "cosine_decay" or "linear_schedule" down to min_learning_rate, or
+  # "constant" (the runs until 2026-12-23, whose preference between the labels kept swinging)
+  lr_schedule: cosine_decay
+  min_learning_rate: 0
+  bias_correction: true  # of AdamW. The trainer's default is off, which makes the first steps up to
+                         # about 6 times larger; the first sheep run and the diagnostics had it off
+  epochs: 4  # passes over the training file: 10,000 steps for 5,000 rows. sheep-danger: 2 over 10,756
+  # How often a dangerous state is in the training file: one whose moves' death shares differ by
+  # danger_spread or more. sheep-danger had the sheep's twice, without a clear gain. Validation files
+  # hold every state once.
+  danger_repeat: {sheep: 1, wolves: 1}
+  danger_spread: 0.05
+  batch_size: 2  # 4 before the text view; the longer prompts would need about 35 GB at 4
+  seed: 0  # the adapters' starting values and the order of the batches; train.py --seed for a repeat
+  validation_examples: 200  # of the validation set, for the loss during training
+  steps_per_eval: 250
+
+# Turning a trained model into a GGUF file for the extension, and checking it there (plan Task 7;
+# export_gguf.py, evaluate_gguf.py). The converter is llama.cpp's own, of the release that the
+# extension uses (b11960); the server is the one that the extension downloaded. The projector holds
+# the base model's vision tower, which training does not change; it is used only if a model gets pictures.
+export:
+  python: /opt/homebrew/Caskroom/miniforge/base/envs/gguf-convert/bin/python
+  converter: spike/dl/llama-src/llama.cpp-b11960/convert_hf_to_gguf.py
+  models_dir: ~/.netlogo-decision/models
+  projector: ~/.netlogo-decision/models/mmproj-Qwen3.5-0.8B-Base-BF16.gguf
+  server: ~/.netlogo-decision/llama.cpp/b11960/llama-b11960-bin-macos-arm64/llama-b11960/llama-server

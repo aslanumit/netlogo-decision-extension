@@ -1,0 +1,7 @@
+Sheep state.
+energy: 6
+left: nearest grass 2, grass count 3
+ahead: nearest grass none, grass count 0
+right: nearest grass 1, grass count 1
+Choose: A=turn left, B=go straight, C=turn right.
+Answer:

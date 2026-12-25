@@ -1,0 +1,29 @@
+.DS_Store
+# sbt / build output
+target/
+project/target/
+project/project/
+.bsp/
+*.zip
+*.jar
+# local models and caches
+*.gguf
+# spike downloads and binaries
+spike/bin/
+spike/dl/
+# Claude Code local state
+.claude/
+extensions/
+/decision.jar
+/minimal-json-*.jar
+/decision-*.zip
+.bundledFiles
+# superpowers brainstorm mockups and plan workspaces
+.superpowers/
+
+# Python bytecode (tools/)
+__pycache__/
+*.pyc
+
+# generated data (snapshots, tables, run outputs)
+/data/

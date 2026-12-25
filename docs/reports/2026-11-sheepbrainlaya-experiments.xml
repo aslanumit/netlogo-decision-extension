@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BehaviorSpace experiment for demo/Wolf Sheep SheepBrainLaya.nlogox, used by
+     docs/reports/2026-11-sheepbrainlaya-demo.md through the headless setup-file option. It is
+     sheepbrain-vs-laya (2026-11-laya-sheepbrain-experiments.xml) with SheepBrainLaya as the only
+     model. The value of `model-file` must be one of the demo chooser's entries (a BehaviorSpace
+     constant for a chooser must be a choice): the only entry is umitaslan/SheepBrainLaya-GGUF:BF16,
+     which downloads from Hugging Face on first setup. -->
+<experiments>
+  <experiment name="sheepbrainlaya" repetitions="3" sequentialRunOrder="true" runMetricsEveryStep="true" timeLimit="100">
+    <setup>random-seed 1000 + ((behaviorspace-run-number - 1) mod 3)
+setup</setup>
+    <go>go</go>
+    <metrics>
+      <metric>count sheep</metric>
+      <metric>count wolves</metric>
+      <metric>ifelse-value any? sheep [ mean [ energy ] of sheep ] [ 0 ]</metric>
+    </metrics>
+    <constants>
+      <enumeratedValueSet variable="model-file">
+        <value value="&quot;umitaslan/SheepBrainLaya-GGUF:BF16&quot;"></value>
+      </enumeratedValueSet>
+    </constants>
+  </experiment>
+</experiments>

@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Reference runs of the micro-simulations (plan Task 2 Step 4) for
+     demo/micro-sims/Wolf Sheep Predation - Micro-Sims.nlogox, the unchanged library model, used
+     through netlogo-headless.sh setup-file. One species uses rollouts, the other is random
+     (1 rollout). Paper settings where the model has them: vision 5, death penalty -1000,
+     2,000 ticks, 20 repetitions. Seeds 0 to 19 per setting. Metrics are written every 10 ticks;
+     the efficiency sums are cumulative. -->
+<experiments>
+  <experiment name="reference-sheep" repetitions="20" sequentialRunOrder="true" runMetricsEveryStep="true" timeLimit="2000">
+    <setup>random-seed (behaviorspace-run-number - 1) mod 20
+setup</setup>
+    <go>go</go>
+    <runMetricsCondition>ticks mod 10 = 0</runMetricsCondition>
+    <metrics>
+      <metric>(behaviorspace-run-number - 1) mod 20</metric>
+      <metric>count sheep</metric>
+      <metric>count wolves</metric>
+      <metric>grass</metric>
+      <metric>sheep-efficiency-weighted-sum</metric>
+      <metric>total-sheep-actions</metric>
+      <metric>wolf-efficiency-weighted-sum</metric>
+      <metric>sheep-escape-efficiency-weighted-sum</metric>
+      <metric>total-wolf-actions</metric>
+    </metrics>
+    <constants>
+      <enumeratedValueSet variable="show-micro-sims"><value value="&quot;none&quot;"></value></enumeratedValueSet>
+      <enumeratedValueSet variable="sheep-vision"><value value="5"></value></enumeratedValueSet>
+      <enumeratedValueSet variable="wolf-vision"><value value="5"></value></enumeratedValueSet>
+      <enumeratedValueSet variable="sheep-death-penalty"><value value="-1000"></value></enumeratedValueSet>
+      <enumeratedValueSet variable="wolf-death-penalty"><value value="-1000"></value></enumeratedValueSet>
+      <enumeratedValueSet variable="wolf-sim-num"><value value="1"></value></enumeratedValueSet>
+      <enumeratedValueSet variable="wolf-sim-length"><value value="1"></value></enumeratedValueSet>
+    </constants>
+    <subExperiments>
+      <subExperiment>
+        <enumeratedValueSet variable="sheep-sim-num"><value value="1"></value><value value="2"></value><value value="3"></value><value value="5"></value><value value="7"></value><value value="10"></value><value value="15"></value><value value="20"></value></enumeratedValueSet>
+        <enumeratedValueSet variable="sheep-sim-length"><value value="1"></value><value value="2"></value><value value="3"></value></enumeratedValueSet>
+      </subExperiment>
+    </subExperiments>
+  </experiment>
+  <experiment name="reference-wolves" repetitions="20" sequentialRunOrder="true" runMetricsEveryStep="true" timeLimit="2000">
+    <setup>random-seed (behaviorspace-run-number - 1) mod 20
+setup</setup>
+    <go>go</go>
+    <runMetricsCondition>ticks mod 10 = 0</runMetricsCondition>
+    <metrics>
+      <metric>(behaviorspace-run-number - 1) mod 20</metric>
+      <metric>count sheep</metric>
+      <metric>count wolves</metric>
+      <metric>grass</metric>
+      <metric>sheep-efficiency-weighted-sum</metric>
+      <metric>total-sheep-actions</metric>
+      <metric>wolf-efficiency-weighted-sum</metric>
+      <metric>sheep-escape-efficiency-weighted-sum</metric>
+      <metric>total-wolf-actions</metric>
+    </metrics>
+    <constants>
+      <enumeratedValueSet variable="show-micro-sims"><value value="&quot;none&quot;"></value></enumeratedValueSet>
+      <enumeratedValueSet variable="sheep-vision"><value value="5"></value></enumeratedValueSet>
+      <enumeratedValueSet variable="wolf-vision"><value value="5"></value></enumeratedValueSet>
+      <enumeratedValueSet variable="sheep-death-penalty"><value value="-1000"></value></enumeratedValueSet>
+      <enumeratedValueSet variable="wolf-death-penalty"><value value="-1000"></value></enumeratedValueSet>
+      <enumeratedValueSet variable="sheep-sim-num"><value value="1"></value></enumeratedValueSet>
+      <enumeratedValueSet variable="sheep-sim-length"><value value="1"></value></enumeratedValueSet>
+    </constants>
+    <subExperiments>
+      <subExperiment>
+        <enumeratedValueSet variable="wolf-sim-num"><value value="1"></value><value value="2"></value><value value="3"></value><value value="5"></value><value value="7"></value><value value="10"></value><value value="15"></value><value value="20"></value></enumeratedValueSet>
+        <enumeratedValueSet variable="wolf-sim-length"><value value="1"></value><value value="2"></value><value value="3"></value></enumeratedValueSet>
+      </subExperiment>
+    </subExperiments>
+  </experiment>
+</experiments>

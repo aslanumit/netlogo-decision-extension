@@ -1,0 +1,7 @@
+Sugarscape agent. sugar 5, metabolism 3, vision 2.
+A=north: no free patch
+B=east: sugar 1, distance 2
+C=south: sugar 4, distance 1
+D=west: no free patch
+E=stay: sugar 0
+Answer:

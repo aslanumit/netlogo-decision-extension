@@ -1,0 +1,17 @@
+# Dev-time Python for tools/ (hf_publish.py, tools/microsims and the tests in tools/tests).
+# The extension itself needs no Python.
+#   conda env create -f tools/environment.yml
+#   conda run -n decision-tools python -m pytest tools/tests -q
+name: decision-tools
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pyyaml
+  - huggingface_hub
+  - pytest
+  - ruff
+  - numpy
+  - pandas
+  - scipy
+  - matplotlib

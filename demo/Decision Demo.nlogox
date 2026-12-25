@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<model version="NetLogo 7.0.4" snapToGrid="true">
+  <code><![CDATA[extensions [decision]
+
+globals [probs0]
+turtles-own [energy]
+
+to setup
+  clear-all
+  decision:select-model "umitaslan/Qwen3.5-0.8B-Base-GGUF:BF16"
+  decision:context "A turtle walks on a grid. Choose: A=turn left, B=go straight, C=turn right."
+  create-turtles 10 [
+    setxy random-xcor random-ycor
+    set energy 10
+  ]
+  ask turtle 0 [
+    let choice choose
+    set probs0 decision:probabilities ["A" "B" "C"]
+  ]
+  reset-ticks
+end
+
+to go
+  ask turtles [
+    let choice choose
+    if choice = "A" [ left 45 ]
+    if choice = "C" [ right 45 ]
+    fd 1
+  ]
+  ask turtle 0 [ set probs0 decision:probabilities ["A" "B" "C"] ]
+  tick
+end
+
+;; Describes the turtle to the model and returns its pick.
+to-report choose
+  decision:describe-state (word "energy " energy ".")
+  decision:include-properties ["heading" "pcolor"]
+  report decision:pick ["A" "B" "C"]
+end
+
+;; Elapsed milliseconds for n picks, spread over all turtles (for the timing experiment).
+to-report time-picks [n]
+  reset-timer
+  let done 0
+  while [done < n] [
+    ask turtles [
+      if done < n [
+        let choice choose
+        set done done + 1
+      ]
+    ]
+  ]
+  report timer * 1000
+end
+]]></code>
+  <widgets>
+    <view x="210" wrappingAllowedX="true" y="10" frameRate="30.0" minPycor="-16" height="438" showTickCounter="true" patchSize="13.0" fontSize="10" wrappingAllowedY="true" width="438" tickCounterLabel="ticks" maxPycor="16" updateMode="1" maxPxcor="16" minPxcor="-16"></view>
+    <button x="10" y="10" height="45" disableUntilTicks="false" forever="false" kind="Observer" width="90">setup</button>
+    <button x="110" y="10" height="45" disableUntilTicks="true" forever="true" kind="Observer" width="90">go</button>
+    <monitor x="10" y="70" height="60" fontSize="11" width="190" display="probabilities of turtle 0 (A B C)" precision="3">probs0</monitor>
+  </widgets>
+  <info><![CDATA[## WHAT IS IT?
+
+A demo of the decision extension. Ten turtles walk on a grid; at every tick each turtle asks a language model to choose A (turn left), B (go straight) or C (turn right). The default model is the untuned Qwen3.5-0.8B-Base, so the choices are not meant to be good.
+
+## HOW TO USE IT
+
+Click SETUP, then GO. The first SETUP downloads llama-server and the model (several minutes; progress is only visible in a terminal, not in the GUI). The BehaviorSpace experiment "smoke" runs 5 ticks; "timing" measures the time of 100 picks.
+]]></info>
+  <turtleShapes>
+    <shape name="default" rotatable="true" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="5"></point>
+        <point x="40" y="250"></point>
+        <point x="150" y="205"></point>
+        <point x="260" y="250"></point>
+      </polygon>
+    </shape>
+  </turtleShapes>
+  <linkShapes>
+    <shape name="default" curviness="0.0">
+      <lines>
+        <line x="-0.2" visible="false">
+          <dash value="0.0"></dash>
+          <dash value="1.0"></dash>
+        </line>
+        <line x="0.0" visible="true">
+          <dash value="1.0"></dash>
+          <dash value="0.0"></dash>
+        </line>
+        <line x="0.2" visible="false">
+          <dash value="0.0"></dash>
+          <dash value="1.0"></dash>
+        </line>
+      </lines>
+      <indicator>
+        <shape name="link direction" rotatable="true" editableColorIndex="0">
+          <line endX="90" startY="150" marked="true" color="-1920102913" endY="180" startX="150"></line>
+          <line endX="210" startY="150" marked="true" color="-1920102913" endY="180" startX="150"></line>
+        </shape>
+      </indicator>
+    </shape>
+  </linkShapes>
+  <experiments>
+    <experiment name="smoke" repetitions="2" sequentialRunOrder="true" runMetricsEveryStep="true" timeLimit="5">
+      <setup>setup</setup>
+      <go>go</go>
+      <metrics>
+        <metric>count turtles</metric>
+        <metric>item 0 probs0</metric>
+        <metric>item 1 probs0</metric>
+        <metric>item 2 probs0</metric>
+        <metric>sum probs0</metric>
+      </metrics>
+    </experiment>
+    <experiment name="timing" repetitions="1" sequentialRunOrder="true" runMetricsEveryStep="false" timeLimit="1">
+      <setup>setup</setup>
+      <go>go</go>
+      <metrics>
+        <metric>time-picks 100</metric>
+      </metrics>
+    </experiment>
+  </experiments>
+</model>

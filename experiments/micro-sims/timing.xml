@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Timing runs for demo/micro-sims/Wolf Sheep Predation - Micro-Sims.nlogox (plan Task 2 Step 3),
+     used through netlogo-headless.sh setup-file so the library copy stays unchanged.
+     Sheep use rollouts, wolves are random (1 rollout). Paper settings: vision 5, death penalty -1000. -->
+<experiments>
+  <experiment name="timing" repetitions="1" sequentialRunOrder="true" runMetricsEveryStep="false" timeLimit="2000">
+    <setup>random-seed behaviorspace-run-number
+setup
+reset-timer</setup>
+    <go>go</go>
+    <metrics>
+      <metric>timer</metric>
+      <metric>count sheep</metric>
+      <metric>count wolves</metric>
+      <metric>safe-div sheep-efficiency-weighted-sum total-sheep-actions</metric>
+      <metric>safe-div wolf-efficiency-weighted-sum total-wolf-actions</metric>
+      <metric>total-sheep-actions</metric>
+      <metric>total-wolf-actions</metric>
+    </metrics>
+    <constants>
+      <enumeratedValueSet variable="show-micro-sims"><value value="&quot;none&quot;"></value></enumeratedValueSet>
+      <enumeratedValueSet variable="sheep-vision"><value value="5"></value></enumeratedValueSet>
+      <enumeratedValueSet variable="wolf-vision"><value value="5"></value></enumeratedValueSet>
+      <enumeratedValueSet variable="sheep-death-penalty"><value value="-1000"></value></enumeratedValueSet>
+      <enumeratedValueSet variable="wolf-death-penalty"><value value="-1000"></value></enumeratedValueSet>
+      <enumeratedValueSet variable="sheep-sim-length"><value value="3"></value></enumeratedValueSet>
+      <enumeratedValueSet variable="wolf-sim-length"><value value="3"></value></enumeratedValueSet>
+      <enumeratedValueSet variable="wolf-sim-num"><value value="1"></value></enumeratedValueSet>
+    </constants>
+    <subExperiments>
+      <subExperiment>
+        <enumeratedValueSet variable="sheep-sim-num"><value value="1"></value><value value="6"></value><value value="20"></value></enumeratedValueSet>
+      </subExperiment>
+    </subExperiments>
+  </experiment>
+</experiments>
