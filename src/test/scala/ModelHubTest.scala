@@ -56,28 +56,31 @@ class ModelHubTest extends AnyFunSuite:
 
   private type Repo = (String, String, Seq[(String, Array[Byte])])
 
-  /** Serves the account listing and one tree per repo; files are in tree order; .gguf files are LFS. */
+  /** The repos of each fake site, for `rows`. */
+  private val published = ConcurrentHashMap[Hub, Seq[Repo]]()
+
+  /** Serves the repos' information and one tree per repo; files are in tree order; .gguf files are LFS. */
   private def publish(hub: Hub, repos: Repo*): Unit =
-    val list = JsonArray()
+    published.put(hub, repos)
     for (id, sha, files) <- repos do
-      val siblings = JsonArray()
-      files.foreach((p, _) => siblings.add(JsonObject().add("rfilename", p)))
-      list.add(JsonObject().add("id", id).add("sha", sha).add("siblings", siblings))
+      hub.json("/api/models/" + id, JsonObject().add("id", id).add("sha", sha).toString)
       val tree = JsonArray()
       for (p, b) <- files do
         val o = JsonObject().add("type", "file").add("path", p).add("size", b.length).add("oid", "0" * 40)
         if p.endsWith(".gguf") then o.add("lfs", JsonObject().add("oid", sha256(b)).add("size", b.length))
         tree.add(o)
       hub.json("/api/models/" + id + "/tree/" + sha, tree.toString)
-    hub.json("/api/models", list.toString)
 
-  private def rows(hub: Hub): List[ModelHub.Remote] = ModelHub.list(hub.base, "o").asScala.toList
+  /** The models of all published repos, by name. */
+  private def rows(hub: Hub): List[ModelHub.Remote] =
+    published.get(hub).toList.flatMap((id, sha, _) => ModelHub.listRepo(hub.base, id, sha).asScala).sortBy(_.name)
 
-  test("lists the GGUF model files of repos that have GGUF files"):
+  private def curated(repo: String, tag: String) = ModelHub.Curated("T", "M", "A", repo, tag, 1L, java.util.List.of())
+
+  test("lists the GGUF model files of a repo"):
     withHub { hub =>
       publish(
         hub,
-        ("o/st", C1, Seq("model.safetensors" -> bytes(5))),
         (
           "o/A-GGUF",
           C2,
@@ -95,7 +98,6 @@ class ModelHubTest extends AnyFunSuite:
       assert(q8.bytes == 8L && q8.commit == C2 && q8.repo == "o/A-GGUF")
       assert(q8.parts.asScala.map(_.path) == List("A-Q8_0.gguf"))
       assert(q8.parts.get(0).oid == sha256(bytes(8)) && q8.parts.get(0).lfs)
-      assert(hub.hitsOf("/api/models/o/st/tree/" + C1) == 0)
     }
 
   test("a split model is one row with the summed size"):
@@ -146,24 +148,46 @@ class ModelHubTest extends AnyFunSuite:
       assert(rows(hub).head.repoFiles.asScala.map(_.path) == List("ok-Q8_0.gguf"))
     }
 
-  test("an empty account gives no rows"):
+  test("find gives the file of each recommended model and says why others are missing"):
     withHub { hub =>
-      hub.json("/api/models", "[]")
-      assert(rows(hub) == Nil)
+      publish(
+        hub,
+        ("o/A-GGUF", C1, Seq("A-Q8_0.gguf" -> bytes(8), "A-BF16.gguf" -> bytes(16))),
+        ("o/B-GGUF", C2, Seq("B-Q4_0.gguf" -> bytes(4)))
+      )
+      hub.json("/api/models/o/bad", "not json")
+      val wanted = List(curated("o/A-GGUF", "BF16"), curated("o/B-GGUF", "BF16"), curated("o/gone", "BF16"), curated("o/bad", "BF16"))
+      val listing = ModelHub.find(hub.base, wanted.asJava)
+      assert(listing.found.asScala.view.mapValues(r => (r.commit, r.bytes)).toMap == Map("o/A-GGUF:BF16" -> (C1, 16L)))
+      assert(listing.rows.asScala.map(_.name).toSet == Set("o/A-GGUF:Q8_0", "o/A-GGUF:BF16", "o/B-GGUF:Q4_0"))
+      assert(listing.problems.keySet.asScala == Set("o/B-GGUF:BF16", "o/gone:BF16", "o/bad:BF16"))
+      assert(listing.problems.get("o/B-GGUF:BF16") == "the repository has no BF16 file")
+      assert(listing.problems.get("o/gone:BF16") == "HTTP 404")
     }
 
-  test("API errors become decision: messages"):
-    val prefix = "decision: cannot list models on huggingface.co/o: "
-    withHub { hub =>
-      hub.responses.put("/api/models", (500, "oops".getBytes(StandardCharsets.UTF_8), Map()))
-      assert(intercept[IOException](rows(hub)).getMessage.startsWith(prefix))
-      hub.json("/api/models", "not json")
-      assert(intercept[IOException](rows(hub)).getMessage.startsWith(prefix))
-    }
+  test("find fails as a whole when the site cannot be reached"):
     val closed = Hub()
     val base = closed.base
     closed.stop()
-    assert(intercept[IOException](ModelHub.list(base, "o")).getMessage.startsWith(prefix))
+    val e = intercept[IOException](ModelHub.find(base, List(curated("o/A-GGUF", "BF16")).asJava))
+    assert(e.getMessage.startsWith("decision: cannot reach 127.0.0.1: "))
+
+  test("status tells a missing, an outdated and a current model apart"):
+    withHub { hub =>
+      val files = Seq("A-BF16.gguf" -> bytes(8))
+      publish(hub, ("o/A-GGUF", C1, files))
+      serve(hub, "o/A-GGUF", C1, files)
+      val model = curated("o/A-GGUF", "BF16")
+      val cache = newCache()
+      def status(remote: ModelHub.Remote) =
+        ModelHub.status(cache, model, remote, decision.ModelCache.scan(cache))
+      val first = rows(hub).head
+      assert(status(first) == ModelHub.Status.MISSING && status(null) == ModelHub.Status.MISSING)
+      assert(download(hub, cache, first)._1)
+      assert(status(first) == ModelHub.Status.DOWNLOADED && status(null) == ModelHub.Status.DOWNLOADED)
+      publish(hub, ("o/A-GGUF", C2, Seq("A-BF16.gguf" -> bytes(9))))
+      assert(status(rows(hub).head) == ModelHub.Status.OUTDATED)
+    }
 
   test("isDownloaded needs the snapshot entry at the current commit and refs/main"):
     withHub { hub =>
@@ -398,9 +422,5 @@ class ModelHubTest extends AnyFunSuite:
       )
     }
 
-  test("author defaults to umitaslan and follows the system property"):
-    assert(ModelHub.author() == "umitaslan")
-    System.setProperty(ModelHub.AUTHOR_PROPERTY, "someone")
-    try assert(ModelHub.author() == "someone")
-    finally System.clearProperty(ModelHub.AUTHOR_PROPERTY)
+  test("a repo's page is its address on the site"):
     assert(ModelHub.pageUrl(URI.create("https://huggingface.co/"), "o/r") == URI.create("https://huggingface.co/o/r"))

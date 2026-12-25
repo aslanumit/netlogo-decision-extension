@@ -83,7 +83,11 @@ class ModelHubStallTest extends AnyFunSuite:
     val hub = StallingHub(20000)
     try
       val start = System.nanoTime()
-      val e = intercept[IOException](ModelHub.list(hub.base, "o", Duration.ofMillis(300)))
-      assert(e.getMessage.startsWith("decision: cannot list models on huggingface.co/o: "))
+      val e = intercept[IOException](ModelHub.find(
+        hub.base,
+        java.util.List.of(ModelHub.Curated("T", "M", "A", "o/r", "BF16", 1L, java.util.List.of())),
+        Duration.ofMillis(300)
+      ))
+      assert(e.getMessage.startsWith("decision: cannot reach 127.0.0.1: "))
       assert((System.nanoTime() - start) / 1000000 < 5000)
     finally hub.stop()

@@ -49,6 +49,18 @@ public final class ServerRegistry {
         System.getProperties().computeIfAbsent(KEY, k -> new ConcurrentHashMap<String, Object[]>());
   }
 
+  /** The keys ({@link ModelArgs#registryKey}) of the servers that are running now. */
+  static List<String> runningKeys() {
+    List<String> keys = new ArrayList<>();
+    map()
+        .forEach((key, entry) -> {
+          if (((Process) entry[0]).isAlive()) {
+            keys.add(key);
+          }
+        });
+    return keys;
+  }
+
   /** The shared monitor guarding the registry and the pids file. */
   static Object lock() {
     return map();

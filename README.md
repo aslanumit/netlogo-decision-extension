@@ -10,7 +10,7 @@ NetLogo 7.1 extension API). Windows and Linux code paths exist but are untested.
 
 ## Install
 
-1. Download `decision-0.1.0.zip` from the
+1. Download `decision-0.2.0.zip` from the
    [releases page](https://github.com/aslanumit/netlogo-decision-extension/releases), or build it with
    `sbt packageZip` (see Development).
 2. Unzip it into a folder named `decision` inside NetLogo's extensions folder, so that you get
@@ -37,8 +37,8 @@ turtles-own [energy]
 
 to setup
   clear-all
-  decision:select-model "umitaslan/Qwen3.5-0.8B-Base-GGUF:BF16"
-  decision:context "A turtle walks on a grid. Choose: A=turn left, B=go straight, C=turn right."
+  decision:select-model "LiquidAI/d1-2B-GGUF:Q4_K_M"
+  decision:context "A turtle walks on a grid. Which way does it go next?"
   create-turtles 10 [ set energy 10 ]
   reset-ticks
 end
@@ -47,14 +47,17 @@ to go
   ask turtles [
     decision:describe-state (word "energy " energy ".")
     decision:include-properties ["heading" "pcolor"]
-    let choice decision:pick ["A" "B" "C"]
-    if choice = "A" [ left 45 ]
-    if choice = "C" [ right 45 ]
+    let choice decision:pick ["left" "straight" "right"]
+    if choice = "left" [ left 45 ]
+    if choice = "right" [ right 45 ]
     fd 1
   ]
   tick
 end
 ```
+
+The first `setup` downloads `llama-server` and the model (1.1 GB). **Tools -> Decision Models** lists models that work with the
+extension and downloads them (see [Decision Models window](#decision-models-window)).
 
 The `demo/` folder in the zip has this as a working model (`Decision Demo.nlogox`) with the
 BehaviorSpace experiments `smoke` and `timing`.
@@ -69,64 +72,14 @@ animals' random `move` replaced by a decision-model call:
   Sheep see green patches and wolves; wolves see sheep.
 - **Choice:** `decision:pick ["up" "right" "down" "left"]` gives the heading (0/90/180/270),
   then `fd 1`. The globals `sheep-picks` and `wolf-picks` count the picks of each heading.
-- **Model:** the `model-name` chooser, by default the untuned `umitaslan/Qwen3.5-0.8B-Base-GGUF:BF16`.
-  Choose `umitaslan/Laya-GGUF:BF16` to run the same code on Laya (see
-  [Native decision models](#native-decision-models-laya)). The third entry,
-  `umitaslan/Qwen3.5-0.8B-SheepBrain-GGUF:BF16`, is the fine-tuned sheep brain
-  (see [How the fine-tuned models were made](#how-the-fine-tuned-models-were-made)). It
-  was trained on A/B/C prompts without a context, so its picks here mean little. To add a model, right-click the chooser, choose Edit, and add a line with the quoted
-  reference or path.
-- **Experiments:** `smoke` runs 3 ticks. `laya-vs-qwen` runs both models for 100 ticks with three
-  seeds each. Results: `docs/reports/2026-11-laya-smoke.md`.
+- **Model:** the `model-name` chooser holds the general models of the Decision Models window, by default
+  d1-2B. None of them was trained for this model. To add one, right-click the chooser, choose Edit, and
+  add a line with the quoted reference or path.
+- **Experiments:** `smoke` runs 3 ticks. `compare-models` runs every model for 100 ticks with three
+  seeds each.
 
 `decision:prompt` shows the context that is currently set. After `go` that is the wolf context,
-even for a sheep. One model call per animal per tick makes a tick with the default 150 animals take
-about 3 s. The model keeps the original's copyright and CC BY-NC-SA license (Info tab).
-
-`demo/Wolf Sheep SheepBrain.nlogox` drives the sheep with a fine-tuned decision model: the
-turtle-brain-llm run 1 sheep brain, converted to GGUF (see below).
-
-- **Sheep:** they use the brain's training prompt exactly: no context, the left/ahead/right
-  sector lines, and `pick ["A" "B" "C"]` for left 45°, straight or right 45°.
-- **Wolves:** they keep the original random walk, because there's no trained wolf brain and a
-  workspace holds one model.
-- **Model file:** the `model-file` chooser, by default the published sheep brain
-  `umitaslan/Qwen3.5-0.8B-SheepBrain-GGUF:BF16` (about 1.6 GB, downloaded by the first `setup`). To use a local GGUF,
-  add its quoted path to the chooser (right-click, Edit). The second entry, `umitaslan/Laya-GGUF:BF16`, is
-  for comparison. Laya then gets the default question and the letters as
-  options, a format it was not trained on.
-
-`demo/Wolf Sheep SheepBrainLaya.nlogox` is the same demo with SheepBrainLaya, Laya fully fine-tuned on
-the same sheep labels (turtle-brain-llm run 6), converted to GGUF (see below). Laya is a native
-decision model, so the sheep use `decision:context` for the question `Which way should the sheep
-turn to find grass?`, the options `turn left`, `go straight` and `turn right`, and the same sector
-lines without a `Choose:` line. The `model-file` chooser defaults to
-`umitaslan/SheepBrainLaya-GGUF:BF16` (about 844 MB, downloaded by the first `setup`); to use a local
-GGUF, add its quoted path. When the demo was made, its states were checked against the training
-encoder (`docs/reports/2026-11-sheepbrainlaya-demo.md`).
-
-`demo/Sugarscape Decision.nlogox` is a copy of the Models Library's Sugarscape 1 Immediate Growback
-in which a fine-tuned model can choose the agents' moves: the turtle-brain-llm Sugarscape model
-(sight prompt), `umitaslan/Qwen3.5-0.8B-Sugarscape-GGUF:BF16`. It needs `sugar-map.txt`, which is in
-the same folder.
-
-- **Options:** A to D are the best free square an agent sees to the north, east, south and west
-  (most sugar, the nearest on ties), E is staying. A direction where every square in sight is taken
-  is not available.
-- **Brain:** the `brain` chooser picks `llm` (the model) or `netlogo` (the original rule over the
-  same options).
-- **Prompt:** the `state-text` reporter builds the model's training text exactly: no context, one
-  "squares" line per direction, the five option lines. `decision:pick` gets only the available
-  labels, as in training; an agent whose only option is E stays without a request.
-- **Timing:** unlike the original, every agent chooses from the same snapshot, then the agents move
-  in random order, and one whose target was taken by an earlier mover stays. The model was trained
-  and evaluated this way.
-- **Speed:** one model call per agent per tick, about 8 s per tick with the default 400 agents.
-- **Experiments:** `smoke` (50 agents, 3 ticks) and `compare` (both brains, 400 agents, 50 ticks,
-  the same seed). Results and checks: `docs/reports/2026-11-sugarscape-demo.md`.
-
-When the demo was made, every agent's state text and labels were checked against the training
-encoder (`docs/reports/2026-11-sugarscape-demo.md`).
+even for a sheep. The model keeps the original's copyright and CC BY-NC-SA license (Info tab).
 
 `demo/micro-sims/Wolf Sheep Predation - Decision.nlogox` is a copy of the Models Library's Wolf Sheep
 Predation - Micro-Sims (Head & Wilensky), in which each animal tries out its moves in small simulations
@@ -145,40 +98,8 @@ those simulations. To run it:
 What the other settings do is in the model's Info tab. How the sheep model was trained and how well it does:
 `docs/reports/2026-12-micro-sims-results.md`.
 
-### How the fine-tuned models were made
-
-The three fine-tuned models (SheepBrain, SheepBrainLaya, Sugarscape) came from the turtle-brain-llm
-project, which has been retired. How each was trained is recorded in
-`docs/reports/2026-11-model-training-record.md`. The conversion and parity scripts that depended on
-that project are not kept.
-
-- **Qwen3.5 models:** the MLX LoRA adapter was merged into the base weights and converted with
-  llama.cpp's `convert_hf_to_gguf.py` from release b11960 (`--outtype bf16`). Against the MLX model,
-  on the label set's val states: the sheep brain (run 1, 500 states) picks the same option in 98% of
-  states and in all 371 states with a clear best option, mean |Δp| 0.005; the Sugarscape model
-  (run 5, 1,000 states, 114 with masked moves) picks the same move in 96.6% of states and in all
-  571 clear states, mean |Δp| 0.004.
-- **SheepBrainLaya:** the fully fine-tuned Laya checkpoint (run 6) was converted with the same
-  converter. Against PyTorch, on all 2,160 val states: argmax agreement 0.998 (5 states differ),
-  1.000 on the 1,163 clear states (the top probability beats the second by 0.05), mean |Δp|
-  0.0003 (max 0.0017).
-
-A fine-tuned model only works on the prompt format it was trained on. Context text, other
-labels, or a changed state layout fall outside its training.
-
-### Published models
-
-These are on huggingface.co/umitaslan, so `decision:select-model` (or the Decision Models window)
-downloads them by name. Each repo's card gives the prompt format and the evaluation.
-
-| Reference | What it is | License |
-|---|---|---|
-| `umitaslan/Qwen3.5-0.8B-Base-GGUF:BF16` (also `:Q8_0`, `:Q4_0`) | the untuned Qwen3.5-0.8B base model, a copy of ggml-org's GGUFs | Apache-2.0 |
-| `umitaslan/Laya-GGUF:BF16` (also `:Q8_0`) | Laya, a native decision model, a copy of ggml-org's GGUFs | Apache-2.0 |
-| `umitaslan/Qwen3.5-0.8B-SheepBrain-GGUF:BF16` | the turtle-brain-llm run 1 sheep brain (`Wolf Sheep SheepBrain` demo) | Apache-2.0 |
-| `umitaslan/SheepBrainLaya-GGUF:BF16` | Laya fully fine-tuned on the turtle-brain-llm sheep labels (run 6; `Wolf Sheep SheepBrainLaya` demo) | Apache-2.0 |
-| `umitaslan/Qwen3.5-0.8B-Sugarscape-GGUF:BF16` | the turtle-brain-llm run 5 Sugarscape model (`Sugarscape Decision` demo) | CC BY-NC-SA 3.0 |
-| `umitaslan/NetLogo-MicroSims-Sheep-0.8B-GGUF:BF16` | chooses the moves of the sheep in Wolf Sheep Predation with micro-simulations, in place of the rollouts (`demo/micro-sims/`) | CC BY-NC-SA 3.0 |
+A fine-tuned model only works with the text it was trained on. Another context, other labels or another
+layout of the state fall outside its training.
 
 ## Primitives
 
@@ -189,7 +110,7 @@ downloads them by name. Each repo's card gives the prompt format and the evaluat
 | `decision:context <string>` | command | any | Shared text put first in every prompt. |
 | `decision:describe-state <string>` | command | turtle | This turtle's state text. Stays until set again. |
 | `decision:include-properties <list of strings>` | command | turtle | Names of variables whose current values go into this turtle's prompt, e.g. `["xcor" "ycor" "color" "pcolor"]`. Turtle variables (built-in, `turtles-own`, breed variables) first, then the patch's. Case-insensitive. An unknown name is an error. |
-| `decision:prompt` | reporter | turtle | The exact prompt text this turtle would send (for debugging). With a native decision model: the question on the first line, then the state (see [Native decision models](#native-decision-models-laya)). |
+| `decision:prompt` | reporter | turtle | The exact prompt text this turtle would send (for debugging). With a native decision model: the question on the first line, then the state (see [Native decision models](#native-decision-models)). |
 | `decision:pick <list of strings>` | reporter | turtle | The label with the highest probability. Exact ties are broken with NetLogo's random number generator, so runs are reproducible under `random-seed`. |
 | `decision:probabilities <list of strings>` | reporter | turtle | One probability per label, same order as the labels; they sum to 1. |
 | `decision:capture-view` | command | any | Renders the whole view once, for later `decision:look` calls. See [Snapshots](#snapshots). |
@@ -218,10 +139,10 @@ newline:
 3. the `decision:describe-state` text;
 4. `Answer:` (fixed).
 
-Example, from the demo:
+Example, with a language model:
 
 ```
-A turtle walks on a grid. Choose: A=turn left, B=go straight, C=turn right.
+A turtle walks on a grid. Which way does it go next: left, straight or right?
 heading 90, pcolor 0.
 energy 10.
 Answer:
@@ -281,16 +202,16 @@ GUI path renders on the event thread like NetLogo's own view export; it has not 
 
 These rules are for language models. Native decision models use the rules below.
 
-## Native decision models (Laya)
+## Native decision models
 
-Some models have no language-model head and answer questions about a state directly, for example
-Laya (`ggml-org/Laya-GGUF`, a ModernBERT encoder with an option-scoring head). `llama-server` serves
-them through its `POST /v1/systemone` endpoint. After `decision:select-model`, the extension asks
+Some models are made for decisions: they answer questions about a state directly, with a probability for each
+option. The general models in the [Decision Models window](#decision-models-window) are of this kind. `llama-server`
+serves them through its `POST /v1/systemone` endpoint. After `decision:select-model`, the extension asks
 `llama-server` (`GET /v1/models`) whether the model is one of these. If it is, `pick` and
 `probabilities` go to that endpoint, and the NetLogo code stays the same:
 
 ```netlogo
-decision:select-model "ggml-org/Laya-GGUF:BF16"
+decision:select-model "LiquidAI/d1-2B-GGUF:Q4_K_M"
 ```
 
 - The `decision:context` text is the question. Without a context, the question is
@@ -312,9 +233,11 @@ decision:select-model "ggml-org/Laya-GGUF:BF16"
   `llama-server` uses for it. A longer state is not cut. The request fails with
   `decision: llama-server /v1/systemone returned HTTP 500: ... input (N tokens) is too large to process ...`.
   An empty state is allowed.
-- Any model that `llama-server` reports as a decision model uses this path, but only Laya has been
-  tested and has the length check. Other types may reject the request (for example a model that takes
-  no question). Their error message from `llama-server` is shown with the `decision: ` prefix.
+- **Other models** have no such check. For the models of the window, the question, the options and the state must
+  fit into the 4,096 tokens that the extension gives the server.
+- Any model that `llama-server` reports as a decision model uses this path, but only the models of the window have been
+  tested. Others may reject the request (for example a model that takes no question), or need a newer llama.cpp than the
+  extension's. The error message from `llama-server` is shown with the `decision: ` prefix.
 
 ## The model argument
 
@@ -327,29 +250,52 @@ decision:select-model "ggml-org/Laya-GGUF:BF16"
   "Decision Models window" for the environment variables that move it) if it
   is not there yet and reuses it afterwards.
 
-The MVP model is the untuned `umitaslan/Qwen3.5-0.8B-Base-GGUF:BF16` (about 1.5 GB; the same file as
-`ggml-org/Qwen3.5-0.8B-Base-GGUF:BF16`). Its choices are
-not meant to be good; the MVP shows the round trip.
-
 ## Decision Models window
 
-In the NetLogo GUI, **Tools -> Decision Models** opens a window that lists the GGUF models already
-downloaded to the Hugging Face cache, with their size and a **Copy** button. Copy puts the model's
-name on the clipboard, ready to paste into `decision:select-model "..."`. The window only reads the
-cache: it does not select, load, delete or download models. Choosing the menu item again rescans the
-cache.
+In the NetLogo GUI, **Tools -> Decision Models** opens a window with the models that are known to work with
+the extension, one card each:
+
+| Model | By | Size | Time per decision | Good for | License |
+|---|---|---|---|---|---|
+| d1-2B, `LiquidAI/d1-2B-GGUF:Q4_K_M` | Liquid AI | 1.1 GB | 34 ms | rules, lists and longer descriptions: the one to start with | LFM 1.0 |
+| d1-omni 600M, `LiquidAI/d1-omni-600M-GGUF:Q8_0` | Liquid AI | 0.4 GB | 14 ms | a few simple sentences, not lists | LFM 1.0 |
+| NetLogo MicroSims Sheep, `umitaslan/NetLogo-MicroSims-Sheep-0.8B-GGUF:BF16` | Umit Aslan | 1.6 GB | 30 ms | only the sheep of `demo/micro-sims/` | CC BY-NC-SA 3.0 |
+
+The first two are general decision models. The list holds only models whose makers publish files for llama.cpp themselves.
+The times are from an M5 Max, for short descriptions. Liquid AI's license (LFM Open License 1.0) allows research and
+non-commercial use, and commercial use by organizations with less than 10 million US dollars of yearly revenue; read it on
+the model's page.
+
+How well do they understand a situation? 60 made-up situations in the words of `Wolf Sheep Decision`, each with an obvious answer:
+
+| | Goes to the only grass (chance: 5) | Avoids the only wolf (chance: 15) | Takes the grass without a wolf (chance: 5) |
+|---|---|---|---|
+| d1-2B | 20 of 20 | 20 of 20 | 20 of 20 |
+| d1-omni 600M | 5 | 15 | 5 |
+
+d1-omni picked the same direction every time. With single sentences ("There is grass on the left.") it finds what the question is
+about, but it also goes to what it should avoid. Try a model on situations with an obvious answer before you trust it with others.
+
+- **Download** fetches a model, with a progress bar and **Cancel** in its card. **Update** appears when
+  huggingface.co has a newer version than the one on this computer.
+- **Copy code** puts `decision:select-model "..."` on the clipboard, ready to paste into `setup`. To use only the
+  name (in a chooser, for example), select it in the card.
+- **Delete** removes a model's files from this computer, after asking in a popup (see below).
+- **Also on this computer** lists the other GGUF models in the Hugging Face cache.
+
+Choosing the menu item again reads everything anew.
 
 - The item appears only while a model with `extensions [decision]` is open (NetLogo loads an
   extension only for models that declare it). It is in the main window's Tools menu and, when the
   Code tab is in its own window, in that window's Tools menu too. Headless runs and BehaviorSpace
   runs add no menu.
-- The list holds what `decision:select-model "<user>/<repo>:<quant>"` would load from the cache,
+- **Also on this computer** holds what `decision:select-model "<user>/<repo>:<quant>"` would load from the cache,
   following the pinned llama.cpp release (`b11960`): only the version a repo's `refs/main` points
   to; no extra files such as `mmproj` image encoders or `imatrix` files; a model split into several
   files is one row (listed only when all parts are there). MLX, CoreML and safetensors models are
   not listed. `.gguf` files kept elsewhere (for example in `~/.netlogo-decision/models/`) are not
   listed either.
-- The copied name is `<user>/<repo>:<quant>`, for example `ggml-org/Laya-GGUF:BF16`. When online,
+- The name in the copied code is `<user>/<repo>:<quant>`, for example `LiquidAI/d1-2B-GGUF:Q4_K_M`. When online,
   `llama-server` picks the first file in the repo's current file list whose name contains the quant
   followed by `.` or `-`. The window can only check the cached files, so it uses the name only when
   the tag is a common quant (such as `Q4_K_M`, `Q8_0`, `IQ4_XS`, `BF16`, `F32`) and no other cached
@@ -365,27 +311,23 @@ cache.
 - The menu uses internal NetLogo classes. If a NetLogo version changes them, the extension prints
   `decision: cannot add the Decision Models menu item: ...` and works without the menu.
 
-### Downloading models
+### Downloading and deleting
 
-Below the downloaded list, the window shows **Available from huggingface.co/umitaslan**: the GGUF
-models published on that Hugging Face account, read from Hugging Face's public listing each time
-the window opens (this needs network; without it the section shows the error). Each row has the
-model's name (the same form Copy uses), a `page` link to the repo, the size, and **Download**, or
-"Downloaded" when the model is already in the cache and loads offline. Repos without GGUF files
-are not listed.
+The list of recommended models is part of the extension; their current files are looked up on huggingface.co when the
+window opens. Without a network the cards stay, but nothing can be downloaded.
 
-- **Download** opens a progress window with a bar and **Cancel**. The file goes into the same
-  Hugging Face cache, laid out as `llama-server -hf` would write it (`blobs/<sha256>`, a link in
-  `snapshots/<commit>/`, `refs/main`), and is checked against the size and SHA-256 that Hugging Face
-  publishes. When it finishes, the model appears in the downloaded list; `decision:select-model`
-  then loads it without downloading again, also offline.
+- A download goes into the Hugging Face cache, laid out as `llama-server -hf` would write it
+  (`blobs/<sha256>`, a link in `snapshots/<commit>/`, `refs/main`), and is checked against the size and SHA-256 that
+  Hugging Face publishes. `decision:select-model` then loads the model without downloading again, also offline.
 - One download runs at a time. Cancel, an error, or opening another model (which unloads the
   extension) stops it and leaves no partial file where llama.cpp would use it; a download cut off by
   quitting NetLogo starts over next time.
 - On Windows without the right to create symbolic links, the file is moved into `snapshots/`
   instead, as `llama-server` does.
-- For testing another account before models are published, start NetLogo with the Java system
-  property `-Ddecision.models.author=<account>`.
+- **Delete** removes the chosen model with its earlier versions; other models and other files of the same repo
+  stay. Other programs that use the Hugging Face cache (Python's `huggingface_hub`, for example) lose the model
+  too, so the window asks first. Content that `huggingface_hub` shares between repos goes only when nothing uses it any
+  more. A model that is loaded in this NetLogo, or any model during a download, cannot be deleted.
 
 ## What the first run downloads, and where
 
@@ -461,7 +403,7 @@ Prerequisites: JDK 17 to 21 (sbt 1.10 does not run on newer JDKs), `sbt` 1.10.x.
 ```
 export JAVA_HOME=/opt/homebrew/opt/openjdk@21   # or any JDK 17-21
 sbt test          # unit tests, NetLogo language tests (tests.txt), shared-server test; fake server only
-sbt packageZip    # builds decision-0.1.0.zip (jars, demo/, README.md, licenses)
+sbt packageZip    # builds decision-0.2.0.zip (jars, demo/, README.md, licenses)
 google-java-format --dry-run --set-exit-if-changed src/main/java/decision/*.java src/test/java/*.java
 ```
 

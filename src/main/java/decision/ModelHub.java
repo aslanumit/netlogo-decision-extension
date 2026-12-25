@@ -1,7 +1,6 @@
 package decision;
 
 import com.eclipsesource.json.Json;
-import com.eclipsesource.json.JsonArray;
 import com.eclipsesource.json.JsonObject;
 import com.eclipsesource.json.JsonValue;
 import java.io.IOException;
@@ -10,7 +9,6 @@ import java.io.InterruptedIOException;
 import java.io.OutputStream;
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -24,7 +22,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
@@ -34,16 +31,80 @@ import java.util.function.BooleanSupplier;
 import java.util.regex.Pattern;
 
 /**
- * The GGUF models of a Hugging Face account, read from the public API, and their download into the
- * Hugging Face cache the way llama.cpp b11960 {@code llama-server -hf} writes it. The llama.cpp
- * rules for model files, splits and tags come from {@link ModelCache}.
+ * The models that the Decision Models window recommends, their files on huggingface.co, read from
+ * the public API, and their download into the Hugging Face cache the way llama.cpp b11960 {@code
+ * llama-server -hf} writes it. The llama.cpp rules for model files, splits and tags come from
+ * {@link ModelCache}.
  */
 public final class ModelHub {
-  /** The account whose models the Decision Models window offers. */
-  public static final String AUTHOR = "umitaslan";
+  /**
+   * A recommended model: its name, maker and use in words for people, and the repo and quant tag
+   * that {@code llama-server} loads, with {@code args} for it. {@code bytes} is the file's size
+   * when it was added to the list, shown until the current one is known.
+   */
+  public record Curated(
+      String title,
+      String maker,
+      String about,
+      String repo,
+      String tag,
+      long bytes,
+      List<String> args) {
+    /** The name for {@code decision:select-model}. */
+    public String name() {
+      return repo + ":" + tag;
+    }
+  }
 
-  /** System property that replaces {@link #AUTHOR} (for checks before models are published). */
-  public static final String AUTHOR_PROPERTY = "decision.models.author";
+  /**
+   * For Liquid AI's d1 models. Their repos hold a projector for pictures, which {@code -hf} would
+   * download and load, but this extension sends decision models no pictures. A question and its
+   * state are read in one batch, so the batch has to be as large as the context (4096).
+   */
+  private static final List<String> D1 = List.of("--no-mmproj", "-b", "4096", "-ub", "4096");
+
+  /**
+   * The recommended models, only from repos of the models' own makers (the user's decision of
+   * 2026-12-25; many makers publish no format that llama.cpp reads). Each must be of a decision
+   * type that the pinned llama.cpp release knows, and must have been tried in NetLogo. (d1-3B was
+   * tried and left out: larger and slower than d1-2B, and worse at obvious choices.)
+   */
+  public static final List<Curated> CURATED =
+      List.of(
+          new Curated(
+              "d1-2B",
+              "Liquid AI",
+              "Start with this one. Understands rules, lists and longer texts.",
+              "LiquidAI/d1-2B-GGUF",
+              "Q4_K_M",
+              1_100_000_000L,
+              D1),
+          new Curated(
+              "d1-omni 600M",
+              "Liquid AI",
+              "The smallest and fastest. Only for a few simple sentences.",
+              "LiquidAI/d1-omni-600M-GGUF",
+              "Q8_0",
+              407_000_000L,
+              D1),
+          new Curated(
+              "NetLogo MicroSims Sheep",
+              "Umit Aslan",
+              "Only for the sheep of the Wolf Sheep micro-simulations demo.",
+              "umitaslan/NetLogo-MicroSims-Sheep-0.8B-GGUF",
+              "BF16",
+              1_558_000_000L,
+              List.of()));
+
+  /** The arguments that {@code llama-server} needs for a Hugging Face reference, if any. */
+  static List<String> serverArgs(String reference) {
+    for (Curated model : CURATED) {
+      if (model.name().equals(reference)) {
+        return model.args();
+      }
+    }
+    return List.of();
+  }
 
   /** The Hugging Face site; every method takes the base as a parameter so tests can fake it. */
   public static final URI DEFAULT_BASE = URI.create("https://huggingface.co/");
@@ -59,6 +120,28 @@ public final class ModelHub {
       List<RemoteFile> parts,
       long bytes,
       List<RemoteFile> repoFiles) {}
+
+  /**
+   * What huggingface.co says about the recommended models, by {@link Curated#name}: the file of
+   * each one found, and why the others were not. {@code rows} are all models of the repos that
+   * answered.
+   */
+  public record Listing(
+      Map<String, Remote> found, List<Remote> rows, Map<String, String> problems) {}
+
+  /** Whether a model is in the cache; {@code OUTDATED}: only an earlier version of it. */
+  public enum Status {
+    MISSING,
+    OUTDATED,
+    DOWNLOADED
+  }
+
+  /** An answer of the site with a status other than 200. */
+  private static final class StatusException extends IOException {
+    StatusException(int status) {
+      super("HTTP " + status);
+    }
+  }
 
   /** Download progress: bytes done of the model's total; called on the downloading thread. */
   public interface Progress {
@@ -85,44 +168,63 @@ public final class ModelHub {
 
   private ModelHub() {}
 
-  /** {@link #AUTHOR}, or the value of {@link #AUTHOR_PROPERTY} if set. */
-  public static String author() {
-    String a = System.getProperty(AUTHOR_PROPERTY);
-    return a != null && !a.isBlank() ? a.strip() : AUTHOR;
-  }
-
   /** The repo's page on the site. */
   public static URI pageUrl(URI base, String repo) {
     return base.resolve(repo);
   }
 
-  /** The GGUF models of {@code author}'s public repos, sorted by name (case-insensitive). */
-  public static List<Remote> list(URI base, String author) throws IOException {
-    return list(base, author, REQUEST_TIMEOUT);
+  /** Looks up {@code models} on the site, see {@link Listing}. */
+  public static Listing find(URI base, List<Curated> models) throws IOException {
+    return find(base, models, REQUEST_TIMEOUT);
   }
 
-  /** {@link #list(URI, String)} with a given wait for response headers. */
-  static List<Remote> list(URI base, String author, Duration timeout) throws IOException {
-    try {
-      String query = "api/models?author=" + URLEncoder.encode(author, StandardCharsets.UTF_8);
-      JsonArray repos = Json.parse(get(base.resolve(query + "&full=true"), timeout)).asArray();
-      List<Remote> out = new ArrayList<>();
-      for (JsonValue v : repos) {
-        JsonObject repo = v.asObject();
-        String id = repo.getString("id", "");
-        String sha = repo.getString("sha", "");
-        if (hasModelFile(repo.get("siblings"))) {
-          out.addAll(rows(base, id, sha, timeout));
+  /**
+   * {@link #find(URI, List)} with a given wait for response headers. A repo that is gone or changed
+   * is a problem of that model only; a site that cannot be reached is an error.
+   */
+  static Listing find(URI base, List<Curated> models, Duration timeout) throws IOException {
+    HttpClient http = client();
+    Map<String, Remote> found = new HashMap<>();
+    List<Remote> rows = new ArrayList<>();
+    Map<String, String> problems = new HashMap<>();
+    for (Curated model : models) {
+      try {
+        String repo = get(http, base.resolve("api/models/" + model.repo()), timeout);
+        String sha = Json.parse(repo).asObject().getString("sha", "");
+        List<Remote> all = rows(http, base, model.repo(), sha, timeout);
+        rows.addAll(all);
+        for (Remote r : all) {
+          if (r.name().equals(model.name())) {
+            found.put(model.name(), r);
+          }
         }
+        if (!found.containsKey(model.name())) {
+          problems.put(model.name(), "the repository has no " + model.tag() + " file");
+        }
+      } catch (StatusException | RuntimeException e) {
+        problems.put(model.name(), reason(e));
+      } catch (IOException e) {
+        throw new IOException("decision: cannot reach " + base.getHost() + ": " + reason(e), e);
       }
-      out.sort(
-          Comparator.comparing(Remote::name, String.CASE_INSENSITIVE_ORDER)
-              .thenComparing(Remote::name));
-      return out;
-    } catch (IOException | RuntimeException e) {
-      throw new IOException(
-          "decision: cannot list models on huggingface.co/" + author + ": " + reason(e), e);
     }
+    return new Listing(found, rows, problems);
+  }
+
+  /**
+   * Whether {@code model} is in the cache. {@code remote} is its current file, or null if unknown:
+   * then a cached version counts as current. {@code cached} is a scan of the same cache.
+   */
+  public static Status status(
+      Path cacheDir, Curated model, Remote remote, List<ModelCache.Model> cached) {
+    if (remote != null && isDownloaded(cacheDir, remote)) {
+      return Status.DOWNLOADED;
+    }
+    for (ModelCache.Model m : cached) {
+      if (m.name().equals(model.name())) {
+        return remote == null ? Status.DOWNLOADED : Status.OUTDATED;
+      }
+    }
+    return Status.MISSING;
   }
 
   /** Repo -> (part-1 path -> row name), for naming the cached copies of these models. */
@@ -137,7 +239,7 @@ public final class ModelHub {
   /** The models of one repo at one commit. */
   public static List<Remote> listRepo(URI base, String repo, String commit) throws IOException {
     try {
-      return rows(base, repo, commit, REQUEST_TIMEOUT);
+      return rows(client(), base, repo, commit, REQUEST_TIMEOUT);
     } catch (IOException | RuntimeException e) {
       throw new IOException("decision: cannot list models in " + repo + ": " + reason(e), e);
     }
@@ -386,28 +488,16 @@ public final class ModelHub {
     }
   }
 
-  private static boolean hasModelFile(JsonValue siblings) {
-    if (siblings == null || !siblings.isArray()) {
-      return false;
-    }
-    for (JsonValue s : siblings.asArray()) {
-      if (s.isObject() && ModelCache.isModelFile(s.asObject().getString("rfilename", ""))) {
-        return true;
-      }
-    }
-    return false;
-  }
-
   /** Rows of one repo; files with unsafe ids, commits or paths are skipped, as llama.cpp does. */
-  private static List<Remote> rows(URI base, String repo, String commit, Duration timeout)
-      throws IOException {
+  private static List<Remote> rows(
+      HttpClient http, URI base, String repo, String commit, Duration timeout) throws IOException {
     List<Remote> out = new ArrayList<>();
     if (!ModelCache.isValidRepoId(repo) || !COMMIT.matcher(commit).matches()) {
       return out;
     }
     String tree = "api/models/" + repo + "/tree/" + commit + "?recursive=true";
     List<RemoteFile> files = new ArrayList<>();
-    for (JsonValue v : Json.parse(get(base.resolve(tree), timeout)).asArray()) {
+    for (JsonValue v : Json.parse(get(http, base.resolve(tree), timeout)).asArray()) {
       RemoteFile f = remoteFile(v.asObject());
       if (f != null) {
         files.add(f);
@@ -509,15 +599,14 @@ public final class ModelHub {
         .build();
   }
 
-  private static String get(URI uri, Duration timeout) throws IOException {
+  private static String get(HttpClient http, URI uri, Duration timeout) throws IOException {
     try {
       HttpResponse<String> resp =
-          client()
-              .send(
-                  HttpRequest.newBuilder(uri).timeout(timeout).GET().build(),
-                  HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+          http.send(
+              HttpRequest.newBuilder(uri).timeout(timeout).GET().build(),
+              HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
       if (resp.statusCode() != 200) {
-        throw new IOException("HTTP " + resp.statusCode());
+        throw new StatusException(resp.statusCode());
       }
       return resp.body();
     } catch (InterruptedException e) {

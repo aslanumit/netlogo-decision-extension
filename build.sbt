@@ -1,7 +1,7 @@
 enablePlugins(org.nlogo.build.NetLogoExtension)
 
 name := "decision"
-version := "0.1.0"
+version := "0.2.0"
 isSnapshot := true
 
 javacOptions ++= Seq("-g", "-deprecation", "-Xlint:all", "-Xlint:-serial", "-Xlint:-path", "-Werror", "-encoding", "us-ascii", "--release", "17")

@@ -78,7 +78,7 @@ public final class ModelsMenu {
 
     void closeWindow() {
       if (window != null) {
-        window.close();
+        window.shutDown();
         window = null;
       }
     }

@@ -23,9 +23,9 @@ public final class ModelArgs {
 
   /**
    * Returns {@code ["-m", <absolute path>]} for an existing {@code .gguf} file, or {@code ["-hf",
-   * arg]} for a Hugging Face {@code <user>/<repo>[:quant]} reference. A path starting with {@code
-   * ~/} is taken relative to {@code home}; any other path is resolved with {@code
-   * attachCurrentDirectory}.
+   * arg]} for a Hugging Face {@code <user>/<repo>[:quant]} reference, with the extra arguments of a
+   * recommended model ({@link ModelHub#CURATED}). A path starting with {@code ~/} is taken relative
+   * to {@code home}; any other path is resolved with {@code attachCurrentDirectory}.
    */
   public static List<String> resolve(
       String arg, Function<String, String> attachCurrentDirectory, Path home)
@@ -43,7 +43,9 @@ public final class ModelArgs {
       return List.of("-m", path.toString());
     }
     if (HF_REFERENCE.matcher(arg).matches()) {
-      return List.of("-hf", arg);
+      List<String> args = new ArrayList<>(List.of("-hf", arg));
+      args.addAll(ModelHub.serverArgs(arg));
+      return List.copyOf(args);
     }
     throw new ExtensionException(
         "decision: model must be a .gguf path or a Hugging Face <user>/<repo>[:quant] reference.");

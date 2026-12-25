@@ -7,22 +7,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def info_text(model: str) -> str:
-    s = (ROOT / "demo" / model).read_text()
-    return re.search(r"<info><!\[CDATA\[(.*?)\]\]></info>", s, re.DOTALL).group(1)
-
-
-def test_sugarscape_info_starts_with_decision_model_section():
-    info = info_text("Sugarscape Decision.nlogox").lstrip()
-    assert info.startswith("## DECISION-MODEL VERSION")
-    for needed in [
-        "umitaslan/Qwen3.5-0.8B-Sugarscape-GGUF:BF16",
-        "Sugarscape agent. sugar 24, metabolism 4, vision 6.",
-        "same snapshot",
-        "`.gguf` path",
-        "this modified version is under the same license",
-    ]:
-        assert needed in info, needed
+def test_demos_name_only_models_of_the_extensions_list():
+    """The recommended models are in ModelHub.CURATED; other names may not be on the Hub at all."""
+    hub = (ROOT / "src/main/java/decision/ModelHub.java").read_text()
+    curated = hub[hub.index("CURATED =") : hub.index("public record Listing")]
+    known = re.findall(r'"([\w.-]+/[\w.-]+)",\s*"(\w+)"', curated)
+    names = {f"{repo}:{tag}" for repo, tag in known}
+    assert len(names) == curated.count("new Curated(")
+    texts = [*ROOT.glob("demo/**/*.nlogox"), ROOT / "README.md"]
+    for path in texts:
+        used = re.findall(r"[\w-]+/[\w.-]+-GGUF:\w+", path.read_text())
+        assert set(used) <= names, path.name
 
 
 def test_no_compiled_python_tracked():

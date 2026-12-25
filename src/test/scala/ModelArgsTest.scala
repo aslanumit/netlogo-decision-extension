@@ -26,6 +26,12 @@ class ModelArgsTest extends AnyFunSuite:
     val path = dir.resolve("missing.gguf").toAbsolutePath.normalize
     assert(e.getMessage == "decision: model file not found: " + path)
 
+  test("a recommended model gets its server arguments after -hf"):
+    val d1 = ModelArgs.resolve("LiquidAI/d1-2B-GGUF:Q4_K_M", noPath).asScala.toList
+    assert(d1 == List("-hf", "LiquidAI/d1-2B-GGUF:Q4_K_M", "--no-mmproj", "-b", "4096", "-ub", "4096"))
+    val sheep = "umitaslan/NetLogo-MicroSims-Sheep-0.8B-GGUF:BF16"
+    assert(ModelArgs.resolve(sheep, noPath).asScala.toList == List("-hf", sheep))
+
   test("Hugging Face reference gives -hf"):
     val ref = "ggml-org/Qwen3.5-0.8B-Base-GGUF:BF16"
     assert(ModelArgs.resolve(ref, noPath).asScala.toList == List("-hf", ref))

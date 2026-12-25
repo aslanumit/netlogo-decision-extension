@@ -95,6 +95,50 @@ public final class ModelCache {
    */
   public static List<Model> scan(Path cacheDir, Map<String, Map<String, String>> remoteNames) {
     List<Model> models = new ArrayList<>();
+    for (Found f : find(cacheDir, remoteNames)) {
+      models.add(f.model());
+    }
+    models.sort(
+        Comparator.comparing(Model::name, String.CASE_INSENSITIVE_ORDER)
+            .thenComparing(Model::name));
+    return models;
+  }
+
+  /**
+   * Deletes the model that {@link #scan(Path, Map)} lists as {@code name} (see {@link
+   * ModelDeleter}). {@code running} are the {@link ModelArgs#registryKey}s of this process's
+   * servers; a model of a repo that one of them uses is not deleted.
+   */
+  static void delete(
+      Path cacheDir,
+      Map<String, Map<String, String>> remoteNames,
+      String name,
+      List<String> running)
+      throws IOException {
+    for (Found f : find(cacheDir, remoteNames)) {
+      if (f.model().name().equals(name)) {
+        for (String key : running) {
+          if (key.contains(f.repo()) || key.contains(f.folder().getFileName().toString())) {
+            throw new IOException(
+                "decision: this model is loaded. Close the NetLogo model that uses it, or select"
+                    + " another model there, and try again.");
+          }
+        }
+        try {
+          ModelDeleter.delete(cacheDir, f.folder(), f.paths());
+        } catch (IOException | RuntimeException e) {
+          throw new IOException("decision: cannot delete " + name + ": " + e, e);
+        }
+        return;
+      }
+    }
+  }
+
+  /** A listed model with its repo, the repo's folder in the cache and its files' paths there. */
+  private record Found(Model model, String repo, Path folder, List<String> paths) {}
+
+  private static List<Found> find(Path cacheDir, Map<String, Map<String, String>> remoteNames) {
+    List<Found> models = new ArrayList<>();
     try (DirectoryStream<Path> repos = Files.newDirectoryStream(cacheDir)) {
       for (Path dir : repos) {
         try {
@@ -106,9 +150,6 @@ public final class ModelCache {
     } catch (IOException | RuntimeException e) {
       // a missing or unreadable cache folder has no models
     }
-    models.sort(
-        Comparator.comparing(Model::name, String.CASE_INSENSITIVE_ORDER)
-            .thenComparing(Model::name));
     return models;
   }
 
@@ -137,7 +178,7 @@ public final class ModelCache {
   private record Part(String path, Path file, String base, int index, int count) {}
 
   private static void scanRepo(
-      Path dir, Map<String, Map<String, String>> remoteNames, List<Model> out) throws IOException {
+      Path dir, Map<String, Map<String, String>> remoteNames, List<Found> out) throws IOException {
     String folder = dir.getFileName().toString();
     if (!folder.startsWith(REPO_PREFIX) || !Files.isDirectory(dir)) {
       return;
@@ -173,12 +214,20 @@ public final class ModelCache {
       String tag = tagOf(first.base());
       Map<String, String> known = remoteNames.get(repo);
       boolean online = known == null || (repo + ":" + tag).equals(known.get(first.path()));
+      Model model;
       if (isQuantTag(tag) && countMatches(tag, firstParts) == 1 && online) {
-        out.add(new Model(repo + ":" + tag, bytes, repo + ":" + tag));
+        model = new Model(repo + ":" + tag, bytes, repo + ":" + tag);
       } else {
         String copy = netLogoPathText(first.file().toAbsolutePath().toString());
-        out.add(new Model(repo + "/" + first.path(), bytes, copy));
+        model = new Model(repo + "/" + first.path(), bytes, copy);
       }
+      List<String> paths = new ArrayList<>();
+      for (Part p : parts) {
+        if (p.count() == first.count() && p.base().equals(first.base())) {
+          paths.add(p.path());
+        }
+      }
+      out.add(new Found(model, repo, dir, paths));
     }
   }
 
